@@ -5,8 +5,15 @@ library(jsonlite)
 #### ---- Dependencies and paths ---- ####
 project <- "/storage/zhangyanxiaoLab/suzhuojie/projects"
 top30 <- file.path(project, "pairtag_model/output/EpiAging_AT_v5/Top30_results")
-output <- file.path(project, "pairedtag_code_organization/results")
 source_dir <- file.path(top30, "summary/performance")
+scores_path <- file.path(source_dir, "tables/metrics_by_celltype.tsv")
+source_plot_path <- file.path(source_dir, "source/plot_source.json")
+celltypes_path <- file.path(top30, "celltype_index.tsv")
+output <- "results"
+main_figure_stem <- "figures/figure5/fig5c"
+heatmap_stem <- "figures/figureS9/figs9a"
+supplement_figure_stem <- "figures/figureS9/figs9b"
+validation_file <- "validation/epiaging_performance.json"
 methods <- c("full", "rf_full", "single/H3K36me3", "single/H3K4me3", "single/H3K27me3")
 model_labels <- c("Full model", "Random\nForest", "H3K36me3", "H3K4me3", "H3K27me3")
 metrics <- c("all_precision", "all_recall", "deg_precision", "deg_recall")
@@ -14,9 +21,9 @@ metric_labels <- c("Precision", "Recall", "DEG Precision", "DEG Recall")
 palette <- setNames(c("#C7D9E8", rep("#E4E4E4", 4)), model_labels)
 
 #### ---- Read and verify the original plot values ---- ####
-score_table <- read.delim(file.path(source_dir, "tables/metrics_by_celltype.tsv"))
-source_plot <- fromJSON(file.path(source_dir, "source/plot_source.json"))
-celltypes <- read.delim(file.path(top30, "celltype_index.tsv"))
+score_table <- read.delim(scores_path)
+source_plot <- fromJSON(source_plot_path)
+celltypes <- read.delim(celltypes_path)
 celltypes <- celltypes[order(celltypes$rank), ]
 key <- paste(score_table$celltype, score_table$method)
 source_rows <- match(key, paste(source_plot$celltype_metrics$celltype, source_plot$celltype_metrics$method))
@@ -133,13 +140,13 @@ save_panel <- function(plot, path, width, height) {
   ggsave(file.path(output, paste0(path, ".pdf")), plot, width = width, height = height, device = cairo_pdf)
   ggsave(file.path(output, paste0(path, ".png")), plot, width = width, height = height, dpi = 300, bg = "white")
 }
-save_panel(plot_violins(metric_labels[1:2], "Macro score", TRUE), "figures/figure5/fig5c", 3.4, 5.2)
-save_panel(heatmap, "figures/figureS9/figs9a", 8.5, 5.6)
-save_panel(plot_violins(metric_labels[3:4], "Score"), "figures/figureS9/figs9b", 3.4, 4.9)
+save_panel(plot_violins(metric_labels[1:2], "Macro score", TRUE), main_figure_stem, 3.4, 5.2)
+save_panel(heatmap, heatmap_stem, 8.5, 5.6)
+save_panel(plot_violins(metric_labels[3:4], "Score"), supplement_figure_stem, 3.4, 4.9)
 write_json(
   list(status = "passed", cells = 30, methods = methods, metrics = metrics, score_rows = nrow(plot_values),
        maximum_source_score_difference = snapshot_error, matrix_dimensions = c(30, 5), heatmap_cells = nrow(heatmap_data),
        row_z_tolerance = 1e-10),
-  file.path(output, "validation/epiaging_performance.json"), pretty = TRUE, auto_unbox = TRUE, digits = NA
+  file.path(output, validation_file), pretty = TRUE, auto_unbox = TRUE, digits = NA
 )
 cat("Verified 600 scores and four rank-aligned 30 x 5 matrices against the frozen metrics.\n")

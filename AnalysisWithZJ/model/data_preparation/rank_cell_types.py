@@ -1,9 +1,17 @@
-"""Rebuild the frozen six-mark Top50 cell-type selection from the depth workbook."""
+"""Rebuild the frozen six-mark Top50 cell-type selection from the depth workbook.
+
+Dependencies: pandas and its openpyxl Excel reader.
+Inputs: the V3 input manifest, source depth workbook, and three frozen ranking tables.
+Outputs: celltype_depth.tsv, celltype_depth_rank.tsv, and selected_celltypes_top50.tsv
+under results/validation/model_inputs.
+"""
 
 import re
 from pathlib import Path
 
 import pandas as pd
+
+# ---- Inputs, settings, and outputs ----
 
 PROJECT = Path(__file__).resolve().parents[3]
 COMMON = PROJECT.parent / "pairtag_model/output/EpiAging_AT_v3_dual5fold/00_common"
@@ -20,6 +28,8 @@ TISSUES = {
 }
 N_SELECTED = 50
 
+
+# ---- Read and validate the depth workbook ----
 
 def normalize_cell_name(name):
     # The frozen IDs drop slashes and replace spaces or hyphens with underscores.
@@ -47,6 +57,8 @@ def read_depth_workbook():
     return depth
 
 
+# ---- Calculate and aggregate the six mark-specific ranks ----
+
 def rank_by_six_marks(depth):
     ranked = depth.copy()
     rank_columns = []
@@ -64,6 +76,8 @@ def rank_by_six_marks(depth):
     return ranked
 
 
+# ---- Check and save the three ranking tables ----
+
 def compare_and_save(observed, name):
     reference = pd.read_csv(COMMON / name, sep="\t")
     # Excel and delimited exports may infer different integer/float column types.
@@ -72,9 +86,11 @@ def compare_and_save(observed, name):
 
 
 def main():
+    # Read depths, rank all cells, and retain the Top50.
     depth = read_depth_workbook()
     ranked = rank_by_six_marks(depth)
     selected = ranked.loc[ranked.selected_top50].reset_index(drop=True)
+    # Compare each table with the frozen V3 selection before saving.
     OUTPUT.mkdir(parents=True, exist_ok=True)
     compare_and_save(depth, "celltype_depth.tsv")
     compare_and_save(ranked, "celltype_depth_rank.tsv")

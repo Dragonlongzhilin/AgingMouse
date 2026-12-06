@@ -6,9 +6,13 @@ library(jsonlite)
 #### ---- Paths and parameters ---- ####
 project <- "/storage/zhangyanxiaoLab/suzhuojie/projects"
 model <- file.path(project, "pairtag_model")
-results <- file.path(project, "pairedtag_code_organization/results")
 rna_source <- "/storage/zhangyanxiaoLab/longzhilin/Projects/AgingMouse/PairedTag/2.rnaLevel/differentialGeneAnalysis"
 historical_log <- file.path(model, "logs/v5_correct_test_genes_histone_contributions/masking_plotting.log")
+rna_path <- file.path(rna_source, "RNA.edgeR.list.rds")
+sample_path <- file.path(rna_source, "RNA.condition.csv")
+table_dir <- "results/tables/epiaging_masking"
+probability_path <- file.path(table_dir, "selected_gene_probability_delta.tsv")
+figure_dir <- "results/figures/figureS9"
 marks <- c("H3K36me3", "H3K27ac", "H3K4me1", "H3K4me3", "H3K27me3", "H3K9me3")
 targets <- list(
   figs9c = list(tissue = "BAT", celltype = "Brown_adipocytes", id = "bat_Brown_adipocytes", gene = "Foxo1",
@@ -19,9 +23,9 @@ targets <- list(
 age_levels <- c("m3", "m27")
 
 #### ---- Read sample CPM and metadata ---- ####
-rna <- readRDS(file.path(rna_source, "RNA.edgeR.list.rds"))
-samples <- read.csv(file.path(rna_source, "RNA.condition.csv"), check.names = FALSE)
-probability <- read.delim(file.path(results, "tables/epiaging_masking/selected_gene_probability_delta.tsv"))
+rna <- readRDS(rna_path)
+samples <- read.csv(sample_path, check.names = FALSE)
+probability <- read.delim(probability_path)
 log_lines <- readLines(historical_log, warn = FALSE)
 
 read_cpm <- function(target) {
@@ -116,14 +120,14 @@ for (panel in names(targets)) {
   target <- targets[[panel]]
   cpm <- read_cpm(target)
   plots <- make_plots(target, cpm)
-  stem <- file.path(results, "figures/figureS9", panel)
+  stem <- file.path(figure_dir, panel)
   cairo_pdf(paste0(stem, ".pdf"), width = 5, height = 2.5)
   draw_panel(target, plots)
   dev.off()
   png(paste0(stem, ".png"), width = 5, height = 2.5, units = "in", res = 300, type = "cairo", bg = "white")
   draw_panel(target, plots)
   dev.off()
-  write.table(cpm, file.path(results, "tables/epiaging_masking", paste0(target$gene, "_mouse_cpm.tsv")),
+  write.table(cpm, file.path(table_dir, paste0(target$gene, "_mouse_cpm.tsv")),
               row.names = FALSE, sep = "\t", quote = FALSE)
   cat(target$gene, "verified against historical per-mouse CPM and boxplot quartiles.\n")
 }

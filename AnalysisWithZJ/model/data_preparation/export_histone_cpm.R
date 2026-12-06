@@ -1,7 +1,13 @@
 #' @description Rebuild age-group CPM for one cell type and one histone mark.
+#' Dependency: data.table.
+#' Usage: Rscript export_histone_cpm.R CELLTYPE_ID MARK
+#' Inputs: V3 sample tables, bin coordinates, raw counts, and frozen age-group CPM.
+#' Output: results/validation/model_inputs/CELLTYPE_ID/histone_export/MARK__CELLTYPE_ID.tsv.gz.
 
 suppressPackageStartupMessages(library(data.table))
 setDTthreads(4)
+
+#### ---- Inputs, settings, and output ---- ####
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) {
@@ -15,10 +21,14 @@ stopifnot(requested_mark %in% names(resolutions))
 project <- normalizePath(".")
 stopifnot(basename(project) == "pairedtag_code_organization")
 common <- file.path(dirname(project), "pairtag_model/output/EpiAging_AT_v3_dual5fold/00_common")
-registry <- fread(file.path(common, "celltype_registry.tsv"))
-manifest <- fread(file.path(common, "input_manifest.tsv"))
+output <- file.path(project, "results/validation/model_inputs", requested_cell, "histone_export")
+name <- paste0(requested_mark, "__", requested_cell, ".tsv.gz")
+sample_pattern <- "^([^:]+):(.+)_(Old|Young)_(mouse[^_]+)_(.+)$"
 
 #### ---- Load bin counts and determine the biological sample groups ---- ####
+
+registry <- fread(file.path(common, "celltype_registry.tsv"))
+manifest <- fread(file.path(common, "input_manifest.tsv"))
 
 cell <- registry[registry$celltype_id == requested_cell]
 stopifnot(nrow(cell) == 1L, cell$include, cell[[paste0(requested_mark, "_present")]])
@@ -30,7 +40,6 @@ features <- fread(file.path(common, "bin_coordinates", paste0(requested_mark, ".
 stopifnot(is.matrix(counts), is.numeric(counts), !anyDuplicated(rownames(counts)))
 stopifnot(identical(samples$sample, colnames(counts)), identical(features$feature_id, rownames(counts)))
 
-sample_pattern <- "^([^:]+):(.+)_(Old|Young)_(mouse[^_]+)_(.+)$"
 sample_parts <- regmatches(colnames(counts), regexec(sample_pattern, colnames(counts)))
 stopifnot(all(lengths(sample_parts) == 6L))
 sample_parts <- do.call(rbind, sample_parts)
@@ -57,16 +66,16 @@ age_mean_cpm <- function(columns) {
 cpm <- data.table(feature_id = rownames(counts), m3 = age_mean_cpm(young), m27 = age_mean_cpm(old))
 stopifnot(abs(sum(cpm$m3) - 1e6) < 1e-5, abs(sum(cpm$m27) - 1e6) < 1e-5)
 
-#### ---- Verify and save ---- ####
+#### ---- Compare CPM values with the frozen export ---- ####
 
-name <- paste0(requested_mark, "__", requested_cell, ".tsv.gz")
 reference <- fread(file.path(common, "export/histone_raw", name))
 stopifnot(identical(cpm$feature_id, reference$feature_id))
 for (age in c("m3", "m27")) {
   stopifnot(isTRUE(all.equal(cpm[[age]], reference[[age]], tolerance = 1e-14)))
 }
 
-output <- file.path(project, "results/validation/model_inputs", requested_cell, "histone_export")
+#### ---- Save the verified CPM table ---- ####
+
 dir.create(output, recursive = TRUE, showWarnings = FALSE)
 fwrite(cpm, file.path(output, name), sep = "\t", na = "NA")
 cat(sprintf("%s / %s: %d bins, %d Young and %d Old samples; frozen CPM values match.\n",

@@ -1,4 +1,11 @@
-"""Check the independent V5 Top30 folds, checkpoints, prediction receipts and scalers."""
+"""Check the independent V5 Top30 folds, checkpoints, prediction receipts and scalers.
+
+Dependencies: NumPy, pandas, PyTorch, scikit-learn, and the archived V4 scaler code.
+Inputs: frozen V5 Top30 cohorts, splits, checkpoints, and test-prediction receipts.
+Output: results/validation/model_inputs/v5_top30_receipts.tsv.
+Pass --rebuild-splits CELLTYPE to also check the selected cell type's five nested splits
+and training-only scalers using its frozen V3 gene dataset.
+"""
 
 import argparse
 import hashlib
@@ -12,6 +19,8 @@ import pandas as pd
 import torch
 from sklearn.model_selection import train_test_split
 
+# ---- Inputs, settings, and outputs ----
+
 PROJECT = Path(__file__).resolve().parents[3]
 MODEL_PROJECT = PROJECT.parent / "pairtag_model"
 TOP30 = MODEL_PROJECT / "output/EpiAging_AT_v5/Top30_results"
@@ -24,6 +33,8 @@ ROLES = ("train", "validation", "test")
 sys.path.insert(0, str(V4_ARCHIVE / "vendor"))
 from train_eat_5fold_v3 import fit_scalers
 
+
+# ---- Read the frozen tables and verify artifact hashes ----
 
 def sha256(path):
     with path.open("rb") as stream:
@@ -44,6 +55,8 @@ def check_hash(path, expected):
         raise ValueError(f"SHA256 differs from the frozen receipt: {path}")
     return digest
 
+
+# ---- Check the independent test fold against its receipts and split ----
 
 def check_test_fold(celltype, directory, fold):
     split = directory / "splits" / f"fold_{fold:02d}"
@@ -79,6 +92,8 @@ def check_test_fold(celltype, directory, fold):
         "receipt_matches": True,
     }, all_genes.gene_id, truth.index
 
+
+# ---- Rebuild a cell type's nested splits and training-only scalers ----
 
 def load_log_transformed_dataset(celltype):
     dataset_path = V3_OUTPUT / "01_processed" / celltype / "dataset.pt"
@@ -134,11 +149,14 @@ def check_split_rebuild(celltype):
     print(f"{celltype}: rebuilt all five nested splits and train-only scalers exactly")
 
 
+# ---- Verify all Top30 cell types and save the receipt summary ----
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild-splits", metavar="CELLTYPE")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    # Read the fixed analysis cohort before checking each outer fold.
     table = read_table(TOP30 / "celltype_index.tsv")
     assert len(table) == 30 and table.celltype.is_unique
 
@@ -154,6 +172,7 @@ def main():
             records.append(record)
         assert len(seen) == len(cohort) and set(seen) == cohort
 
+    # Check complete coverage and save one row per outer fold.
     report = pd.DataFrame(records)
     assert len(report) == 150 and report.n_test.sum() == 67_725
     REPORTS.mkdir(parents=True, exist_ok=True)

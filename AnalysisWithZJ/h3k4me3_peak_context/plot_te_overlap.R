@@ -1,17 +1,18 @@
-# Figure S8e | Paired TE overlap in intergenic and gene-body H3K4me3 peaks.
+#' @description Plot paired TE overlap in intergenic and gene-body H3K4me3 peaks (Fig. S8e).
 source("code/h3k4me3_peak_context/prepare_peak_data.R")
 suppressPackageStartupMessages(library(ggplot2))
 
-# Inputs and thresholds --------------------------------------------------------
+#### ---- Inputs and thresholds ---- ####
 metadata_path <- file.path(peak_metadata, "top100_celltypes_by_h3k4me3_depth.tsv")
 te_path <- "/storage/zhangyanxiaoLab/suzhuojie/ref_data/TE_reference/mm10_TE_metadata_20250116.bed"
 reference_log <- file.path(peak_project, "logs/cryptic_transcription/te_overlap",
                            "h3k4me3_up_inter_intra/top100_run.log")
 output <- "results/figures/figureS8/figs8e"
+overlap_path <- "results/validation/figs8e_te_overlap.tsv"
 minimum_te_bp <- 250L
 labels <- c("Intergenic", "Gene body")
 
-# Measure union overlap without double-counting shared TE bases --------------
+#### ---- Measure union overlap without double-counting shared TE bases ---- ####
 selection <- fread(metadata_path)[order(H3K4me3_depth_rank)]
 stopifnot(nrow(selection) == 100L, !anyDuplicated(selection$tissue_cellType))
 peaks <- prepare_up_peaks(selection$tissue_cellType, 0.05, log2(1.2))[context %chin% labels]
@@ -50,7 +51,7 @@ fields <- names(overlap)
 stopifnot(nrow(overlap) == 200L,
           isTRUE(all.equal(overlap[, ..fields], reference[, ..fields], tolerance = 1e-12)))
 
-# Draw paired points, boxes, and medians --------------------------------------
+#### ---- Draw paired points, boxes, and medians ---- ####
 pairs <- dcast(overlap, celltype ~ context, value.var = "percentage")
 stopifnot(nrow(pairs) == 100L, all(pairs[["Intergenic"]] > pairs[["Gene body"]]))
 set.seed(20261018)
@@ -78,6 +79,7 @@ figure <- ggplot(overlap, aes(x, percentage, group = context)) +
   theme(legend.position = "none", aspect.ratio = 1.25, plot.title = element_text(hjust = 0.5),
         axis.text.x = element_text(angle = 32, hjust = 1))
 
-fwrite(overlap, "results/validation/figs8e_te_overlap.tsv", sep = "\t")
+#### ---- Save the overlap table and figure ---- ####
+fwrite(overlap, overlap_path, sep = "\t")
 ggsave(paste0(output, ".pdf"), figure, width = 3.6, height = 4.2, device = cairo_pdf, bg = "white")
 ggsave(paste0(output, ".png"), figure, width = 3.6, height = 4.2, dpi = 300, bg = "white")

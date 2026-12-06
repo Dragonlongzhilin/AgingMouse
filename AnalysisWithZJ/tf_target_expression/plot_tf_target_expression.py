@@ -1,4 +1,9 @@
-"""Rebuild Figure 4d from 1 kb ANANSE influence and edgeR statistics."""
+"""Rebuild Figure 4d from 1 kb ANANSE influence and edgeR statistics.
+
+Run from the project root with Matplotlib, NumPy, and pandas.
+Inputs are the ANANSE summary and frozen TF selection. Outputs are the
+figure pair, the plotted point table, and the selection validation table.
+"""
 
 from pathlib import Path
 
@@ -36,12 +41,17 @@ TARGET_COUNT = "n_FDR05_direct_targets"
 INFLUENCE = "influence_score"
 KEY = ["context_id", "direction_short", "factor"]
 DIRECTION_COUNTS = {"Old-down": 144, "Old-up": 127}
-SIZE_SCALE = 0.36
+X_LIMITS = (-3.6, 3.6)
+Y_LIMITS = (-1.05, 1.05)
+POINT_AREA_SCALE = 0.48
+INFLUENCE_LIMITS = (0.90, 1)
+FIGURE_SIZE = (5.35, 5.74)
+FIGURE_DPI = 300
 
 LABELS = [
-    ("kidney:Fibroblasts", "Old-up", "Egr2", "Kidney: Fibroblast", (4.04, 0.49)),
+    ("kidney:Fibroblasts", "Old-up", "Egr2", "Kidney: Fibroblast", (3.35, 0.58)),
     ("kidney:Fibroblasts", "Old-up", "Pparg", "Kidney: Fibroblast", (2.66, 0.41)),
-    ("spleen:B_cells", "Old-up", "Tbx21", "Spleen: B cells", (3.53, 0.22)),
+    ("spleen:B_cells", "Old-up", "Tbx21", "Spleen: B cells", (3.12, 0.22)),
     ("muscle:Fibro_adipogenic_progenitors", "Old-up", "Nr3c2", "Muscle: FAPs", (1.88, 0.20)),
     ("liver:Hepatocytes", "Old-down", "Mafb", "Liver: Hepatocytes", (-0.73, -0.81)),
     ("muscle:Myonuclei", "Old-down", "Nr4a1", "Muscle: Myonuclei", (-1.56, -0.52)),
@@ -108,22 +118,29 @@ def draw_figure(points):
         "Old-up": LinearSegmentedColormap.from_list("old", ["#F3C2C6", "#B2182B"], N=1025),
         "Old-down": LinearSegmentedColormap.from_list("young", ["#BFD8EC", "#2166AC"], N=1025),
     }
-    scale = Normalize(vmin=0.90, vmax=1, clip=True)
-    point_colors = [
+    scale = Normalize(vmin=INFLUENCE_LIMITS[0], vmax=INFLUENCE_LIMITS[1], clip=True)
+    point_colors = np.asarray([
         color_maps[direction](scale(score))
         for direction, score in zip(points.index.get_level_values("direction_short"), points[INFLUENCE])
-    ]
+    ])
+    labeled = points.index.isin([label[:3] for label in LABELS])
+    assert labeled.sum() == len(LABELS)
 
-    fig, ax = plt.subplots(figsize=(5.35, 5.05))
-    fig.subplots_adjust(left=0.17, right=0.95, bottom=0.12, top=0.81)
-    ax.scatter(
-        points[TF_LOG_FC], points[TARGET_LOG_FC], s=points.point_area * SIZE_SCALE,
-        c=point_colors, edgecolors="#333333", linewidths=0.32, zorder=3,
-    )
+    figure_height = FIGURE_SIZE[1]
+    fig, ax = plt.subplots(figsize=FIGURE_SIZE)
+    fig.subplots_adjust(left=0.17, right=0.95,
+                        bottom=0.61 / figure_height, top=1 - 0.95 / figure_height)
+    ax.set_box_aspect(1)
+    for mask, zorder in ((~labeled, 3), (labeled, 6)):
+        layer = points.loc[mask]
+        ax.scatter(
+            layer[TF_LOG_FC], layer[TARGET_LOG_FC], s=layer.point_area * POINT_AREA_SCALE,
+            c=point_colors[mask], edgecolors="#333333", linewidths=0.32, zorder=zorder,
+        )
     ax.axhline(0, color="0.45", linewidth=0.6, linestyle="--", zorder=1)
     ax.axvline(0, color="0.45", linewidth=0.6, linestyle="--", zorder=1)
     ax.set(
-        xlim=(-4.5, 4.5), ylim=(-1.04, 1.06), xticks=range(-4, 5),
+        xlim=X_LIMITS, ylim=Y_LIMITS, xticks=range(-3, 4),
         yticks=[-1, -0.5, 0, 0.5, 1],
         xlabel="TF RNA log2(Old/Young)",
         ylabel="Mean target genes log2(Old/Young)",
@@ -134,18 +151,21 @@ def draw_figure(points):
     for number, (context, direction, factor, label, text_pos) in enumerate(LABELS, 1):
         point = points.loc[(context, direction, factor)]
         color = "#B2182B" if direction == "Old-up" else "#2166AC"
+        marker_radius = np.sqrt(point["point_area"] * POINT_AREA_SCALE) / 2
         ax.annotate(
             str(number), xy=(point[TF_LOG_FC], point[TARGET_LOG_FC]), xytext=text_pos,
             ha="center", va="center", color=color, weight="bold",
-            arrowprops={"arrowstyle": "-", "color": color, "lw": 0.65, "shrinkB": 4},
+            arrowprops={"arrowstyle": "-", "color": "black", "lw": 0.65,
+                        "shrinkB": marker_radius + 0.6},
             zorder=5,
         )
         column = 0 if number <= 4 else 1
         row = (number - 1) % 4
-        fig.text(0.16 + 0.40 * column, 0.965 - 0.035 * row,
+        label_y = 1 - (0.18 + 0.18 * row) / figure_height
+        fig.text(0.16 + 0.40 * column, label_y,
                  f"{number}. {factor} ({label})", size=7.0)
 
-    fig.text(0.247, 0.780, "Influence score", weight="bold", size=7)
+    ax.text(0.10, 0.96, "Influence score", transform=ax.transAxes, weight="bold", size=7)
     for index, (direction, label) in enumerate((("Old-up", "Old > Young"),
                                                  ("Old-down", "Young > Old"))):
         bar_axes = ax.inset_axes([0.10 + 0.17 * index, 0.818, 0.125, 0.030])
@@ -157,23 +177,29 @@ def draw_figure(points):
 
     legend_sizes = [100, 1000, 2000]
     handles = [
-        ax.scatter([], [], s=point_area(count) * SIZE_SCALE, color="lightgray",
+        ax.scatter([], [], s=point_area(count) * POINT_AREA_SCALE, color="lightgray",
                    edgecolors="black", linewidths=0.32, label=str(count))
         for count in legend_sizes
     ]
     ax.legend(handles=handles, loc="lower right", frameon=False, ncol=3,
               columnspacing=0.55, handletextpad=0.18, fontsize=6.5)
 
-    fig.savefig(OUTPUT_STEM.with_suffix(".pdf"), facecolor="white")
-    fig.savefig(OUTPUT_STEM.with_suffix(".png"), dpi=300, facecolor="white")
-    plt.close(fig)
+    fig.canvas.draw()
+    box = ax.get_window_extent()
+    assert abs(box.width - box.height) < 0.01, "The scatter panel must be square"
+    print(f"Scatter panel: {box.width / fig.dpi:.3f} × {box.height / fig.dpi:.3f} inches")
+
+    return fig
 
 
-# ---- Export the checked figure data and render ----
+# ---- Save the figure and checked plotting data ----
 
 if __name__ == "__main__":
     points = read_points()
-    draw_figure(points)
+    figure = draw_figure(points)
+    figure.savefig(OUTPUT_STEM.with_suffix(".pdf"), facecolor="white")
+    figure.savefig(OUTPUT_STEM.with_suffix(".png"), dpi=FIGURE_DPI, facecolor="white")
+    plt.close(figure)
     points.reset_index().to_csv(PLOT_TABLE, sep="\t", index=False)
     pd.DataFrame([{
         "panel": "Fig4d",

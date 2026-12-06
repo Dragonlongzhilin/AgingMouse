@@ -1,11 +1,16 @@
 #!/usr/local/bin/Rscript
 
-# Compare two ways to summarize cis/trans contact shifts with age.
-# Both outputs retain the original six pairs and the full 23-cell-type panel.
+# Compare count pooling with the equal-weight mean of cis/trans log2 age effects.
+# Use data.table, ComplexHeatmap, circlize, grid and Cairo graphics.
+# Read the paired cis and trans count/effect TSVs and the cis window order for tie breaking.
+# Accept six contact pairs and 23 cell types at 10 kb resolution, with a 10–40 Mb cis window.
+# Write the count and effect tables plus PDF/PNG heatmaps to count_weighted/
+# and mean_log2_effect/ under STAGING_OUTPUT_ROOT.
 
 suppressPackageStartupMessages(library(data.table))
 
-# Render one effect matrix at the fixed comparison scale.
+# ---- Define the shared heatmap renderer ----
+
 draw_combined_effect_heatmap <- function(values, figure_base, method_label) {
   paths <- paste0(figure_base, c(".png", ".pdf"))
   if (any(file.exists(paths))) {
@@ -61,7 +66,8 @@ draw_combined_effect_heatmap <- function(values, figure_base, method_label) {
   invisible(paths)
 }
 
-# Define file arguments and the age, cell-type and pair keys.
+# ---- Inputs and analysis settings ----
+
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 6L || !all(file.exists(args[1:5])) || !dir.exists(args[6L])) {
   stop("Usage: summarize_plot_combined_effects.R CIS_COUNTS TRANS_COUNTS ",
@@ -75,7 +81,8 @@ age_keys <- c("cell_type", "age")
 effect_keys <- c("cell_type", "pair")
 count_keys <- c(age_keys, "pair")
 
-# Validate source counts, proportions and reported age effects.
+# ---- Read and validate the source tables ----
+
 same_numeric <- function(actual, reference) {
   all((is.na(actual) & is.na(reference)) |
       (is.infinite(actual) & is.infinite(reference) & actual == reference) |
@@ -176,7 +183,8 @@ read_effects <- function(path, counts, component) {
   observed[, c(effect_keys, "log2_old_young", "status"), with = FALSE]
 }
 
-# Pool cis and trans counts within each age before taking the age effect.
+# ---- Pool cis and trans counts before comparing ages ----
+
 cis <- read_counts(args[1L], "cis",
                    c(distance_width_bp = 10000, min_distance_bp = 10000000,
                      max_distance_bp = 40000000))
@@ -208,7 +216,8 @@ if (any(conservation$pair_sum != conservation$total) ||
 weighted <- age_effects(counts, "combined_total", "combined_proportion")
 setnames(weighted, c("young_total", "old_total"), c("young_combined_total", "old_combined_total"))
 
-# Average the two finite log2 age effects with equal weights.
+# ---- Average the two finite log2 age effects with equal weights ----
+
 cis_effects <- read_effects(args[3L], cis, "cis")
 trans_effects <- read_effects(args[4L], trans, "trans")
 mean_effect <- merge(cis_effects, trans_effects, by = effect_keys, suffixes = c("_cis", "_trans"))
@@ -222,7 +231,9 @@ mean_effect[, status := fifelse(is.finite(cis_log2_old_young) & is.finite(trans_
 mean_effect[, log2_old_young := NA_real_]
 mean_effect[status == "finite", log2_old_young := (cis_log2_old_young + trans_log2_old_young) / 2]
 
-# Order each panel by its C1–C1 effect using the cis window order for ties.
+# ---- Order each heatmap by C1-C1 effect ----
+
+# Use the cis window order for ties.
 column_map <- fread(args[5L], sep = "\t", select = c("column_order", "cell_type"),
                     colClasses = list(character = "cell_type", integer = "column_order"))
 if (!all(c("cell_type", "column_order") %chin% names(column_map)) ||
@@ -249,7 +260,8 @@ counts[, c("column_order", "age_order", "pair_order") :=
          list(match(cell_type, weighted_order), match(age, ages), match(pair, pairs))]
 setorder(counts, column_order, age_order, pair_order)
 
-# Export verified effect tables and heatmaps.
+# ---- Save verified effect tables and heatmaps ----
+
 count_file <- file.path("count_weighted", "tables", "cell_type_pooled_cis_trans_combined_counts.tsv")
 weighted_file <- file.path("count_weighted", "tables",
                            "cell_type_pooled_cis_trans_count_weighted_effects.tsv")

@@ -1,4 +1,10 @@
-"""Rebuild the V4 cohort and outer fold IDs inherited by EpiAging-AT V5."""
+"""Rebuild the V4 cohort and outer fold IDs inherited by EpiAging-AT V5.
+
+Dependencies: NumPy, pandas, PyTorch, and scikit-learn.
+Input argument: CELLTYPE from the frozen V5 Top30 registry.
+Inputs: frozen V5 source hashes, V4 RNA statistics, and the V3 gene dataset.
+Output: results/validation/model_inputs/CELLTYPE/rebuilt_cohort.tsv.
+"""
 
 import argparse
 from pathlib import Path
@@ -8,6 +14,8 @@ import numpy as np
 import pandas as pd
 import torch
 from sklearn.model_selection import StratifiedKFold
+
+# ---- Inputs, settings, and outputs ----
 
 PROJECT = Path(__file__).resolve().parents[3]
 MODEL = PROJECT.parent / "pairtag_model"
@@ -19,6 +27,8 @@ FOLDS = 5
 FDR_CUTOFF = 0.05
 LOGFC_CUTOFF = 0.3
 
+
+# ---- Read the cohort reference and align RNA statistics to dataset genes ----
 
 def load_inputs(celltype):
     manifest = pd.read_csv(RUNS / celltype / "manifest/source_hashes.tsv", sep="\t")
@@ -34,6 +44,8 @@ def load_inputs(celltype):
     assert np.isfinite(stats[["fdr", "PValue", "logFC"]]).to_numpy().all()
     return stats, dataset["labels"].numpy(), cohort_source
 
+
+# ---- Select stable genes and assign stratified outer folds ----
 
 def select_cohort(stats):
     stable = stats.loc[stats.label == 0].sort_values(
@@ -61,12 +73,15 @@ def select_cohort(stats):
     return selected
 
 
+# ---- Recompute labels, verify the frozen cohort, and save ----
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("celltype", help="V5 Top30 cell type ID")
     args = parser.parse_args()
     stats, accepted_labels, cohort_source = load_inputs(args.celltype)
 
+    # Apply the frozen class thresholds and check the labels.
     significant = stats.fdr < FDR_CUTOFF
     up = significant & (stats.logFC > LOGFC_CUTOFF)
     down = significant & (stats.logFC < -LOGFC_CUTOFF)
@@ -75,11 +90,13 @@ def main():
     stats["dataset_index"] = np.arange(len(stats), dtype=np.int64)
     stats["abs_logFC"] = stats.logFC.abs()
 
+    # Check the selected genes and their outer-fold IDs against the original cohort.
     selected = select_cohort(stats)
     frozen = pd.read_csv(cohort_source, sep="\t", float_precision="round_trip")
     frozen["sampling_order"] = frozen["sampling_order"].astype("Int64")
     pd.testing.assert_frame_equal(selected, frozen, check_exact=True)
 
+    # Save the verified cohort in the selected cell-type directory.
     output = RESULTS / args.celltype
     output.mkdir(parents=True, exist_ok=True)
     selected.to_csv(output / "rebuilt_cohort.tsv", sep="\t", index=False)

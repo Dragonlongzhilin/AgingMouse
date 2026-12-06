@@ -1,4 +1,9 @@
-"""Figure S8c: mean RPKM profiles over age-up H3K4me3 peaks in hepatocytes."""
+"""Figure S8c: mean RPKM profiles over age-up H3K4me3 peaks in hepatocytes.
+
+Run from the project root with NumPy, Matplotlib, and pyBigWig after
+prepare_liver_regions.R. Compare the signal matrices against bigWigs and
+write a PDF, a PNG, and a table of the plotted mean profiles.
+"""
 
 import csv
 import gzip
@@ -12,13 +17,16 @@ from matplotlib import pyplot as plt
 import numpy as np
 import pyBigWig
 
-# Inputs and plot settings -----------------------------------------------------
+# ---- Inputs, outputs, and plot settings ----
 PROJECT = Path("/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_27ac_4me1")
 TASK = "cryptic_transcription/liver_hep_up_pvalue_lt_0p01_log2fc_gt_1_four_signals"
 SOURCE = PROJECT / "result" / TASK
 REFERENCE = PROJECT / "logs" / TASK / "validation.log"
 PREPARED_REGIONS = Path("results/validation")
 OUTPUT = Path("results/figures/figureS8/figs8c")
+PROFILE_TABLE = Path("results/validation/figs8c_profile_values.tsv")
+FIGURE_SIZE = (8.8, 3.65)
+FIGURE_DPI = 300
 REGION_GROUPS = {"genebody": 742, "intergenic": 388}
 SIGNALS = ("H3K4me3", "H3K4me1", "H3K27ac", "ATAC_male")
 AGE_LABELS = {"Young": "Young", "Adult": "Adult", "Old": "Aged", "Aged": "Aged"}
@@ -28,7 +36,7 @@ BIN_BP = 10
 N_BINS = 2 * WINDOW_BP // BIN_BP
 
 
-# Select matrix rows by chromosome, coordinates, and stable peak ID ----------
+# ---- Read and validate matrix rows by chromosome, coordinates, and peak ID ----
 def bed_keys(path):
     with path.open() as handle:
         return [tuple(row[:4]) for row in csv.reader(handle, delimiter="\t")
@@ -84,6 +92,8 @@ def verify_against_bigwig(signal, ages, keys, values):
     return max_error
 
 
+# ---- Compute mean profiles for the two region groups ----
+
 def prepare_curves():
     reference = json.loads(REFERENCE.read_text())
     assert reference["passed"] and reference["curve_artist_and_export_checks_passed"]
@@ -128,11 +138,11 @@ def prepare_curves():
     return curves
 
 
-# Plot the manuscript arrangement and export all plotted values --------------
-def main():
-    curves = prepare_curves()
+# ---- Draw the manuscript panels and collect plotted values ----
+
+def draw_profiles(curves):
     positions = np.arange(-WINDOW_BP + BIN_BP / 2, WINDOW_BP, BIN_BP)
-    figure, axes = plt.subplots(2, 4, figsize=(8.8, 3.65))
+    figure, axes = plt.subplots(2, 4, figsize=FIGURE_SIZE)
     layout = (("H3K4me3", "H3K4me1"), ("H3K27ac", "ATAC_male"))
     rows = []
     for group_index, group in enumerate(REGION_GROUPS):
@@ -160,12 +170,19 @@ def main():
     figure.subplots_adjust(left=0.085, right=0.985, top=0.83, bottom=0.19,
                           wspace=0.31, hspace=0.61)
 
-    with Path("results/validation/figs8c_profile_values.tsv").open("w") as handle:
+    return figure, rows
+
+
+# ---- Save the plotted values and figures ----
+
+def main():
+    figure, rows = draw_profiles(prepare_curves())
+    with PROFILE_TABLE.open("w") as handle:
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
         writer.writerow(["context", "signal", "age", "peak_center_offset_bp", "mean_RPKM"])
         writer.writerows(rows)
     figure.savefig(OUTPUT.with_suffix(".pdf"), facecolor="white")
-    figure.savefig(OUTPUT.with_suffix(".png"), facecolor="white", dpi=300)
+    figure.savefig(OUTPUT.with_suffix(".png"), facecolor="white", dpi=FIGURE_DPI)
     plt.close(figure)
 
 

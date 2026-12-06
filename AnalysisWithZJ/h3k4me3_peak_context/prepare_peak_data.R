@@ -1,10 +1,11 @@
+#' @description Read, filter, and annotate H3K4me3 peak calls for the peak-context panels.
 suppressPackageStartupMessages({
   library(data.table)
   library(GenomicRanges)
   library(IRanges)
 })
 
-# Frozen peak calls and the mm10 annotation used in the original analysis.
+#### ---- Input paths and genomic context settings ---- ####
 peak_project <- "/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_27ac_4me1"
 peak_task <- "cryptic_transcription/top30/peak_context/top30_h3k4me3_peak_state_genomic_region_proportions"
 peak_metadata <- file.path(peak_project, "data", peak_task, "metadata")
@@ -20,6 +21,7 @@ peak_annotation_path <- file.path(
 canonical_chromosomes <- paste0("chr", c(1:19, "X", "Y"))
 genomic_context_levels <- c("TSS", "Gene body", "Intergenic")
 
+#### ---- Read, filter, and annotate the peak calls ---- ####
 prepare_up_peaks <- function(celltypes, p_cutoff, fold_change_cutoff) {
   raw <- readRDS(peak_calls_path)
   annotation <- readRDS(peak_annotation_path)
@@ -63,6 +65,7 @@ prepare_up_peaks <- function(celltypes, p_cutoff, fold_change_cutoff) {
   }))
 }
 
+#### ---- Read the final reference table from a log ---- ####
 read_last_log_table <- function(path, marker) {
   lines <- readLines(path, warn = FALSE)
   marker_line <- tail(which(lines == marker), 1L)

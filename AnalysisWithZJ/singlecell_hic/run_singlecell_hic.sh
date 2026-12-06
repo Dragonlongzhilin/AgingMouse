@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Reproduce the cis, trans and equal-weight mean H3K9me3 contact heatmaps.
+# Use Bash, flock, R 4.2.1, data.table, ComplexHeatmap, circlize and Cairo graphics.
+# Read the frozen cis distance-layer and trans pooled count TSVs.
+# Use the 10–40 Mb cis window. Run without arguments or pass --help.
+# Write six source tables and two PDF/PNG figure pairs under results/singlecell_hic/.
+
 set -euo pipefail
 
 if [[ $# -eq 1 && $1 == --help ]]; then
@@ -30,6 +36,8 @@ order_name=cell_type_cis_window_c1_c1_order.tsv
 export R_LIBS_USER=/storage/zhangyanxiaoLab/suzhuojie/R/x86_64-pc-linux-gnu-library/4.2/
 export R_DATATABLE_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 [[ -x $rscript && -d $R_LIBS_USER && -s $cis_distance_counts && -s $trans_pooled_counts ]]
+
+# ---- Prepare the staging directory ----
 
 mkdir -p -- "$results_dir"
 exec 9<"$results_dir"
@@ -68,7 +76,7 @@ trans_effects="$trans_prefix"_heatmap_values.tsv
     "$cis_prefix"_counts.tsv "$trans_prefix"_counts.tsv \
     "$cis_effects" "$trans_effects" "$stage/paired/tables/$order_name" "$stage/combined"
 
-# ---- Publish the source tables and the two requested figure files ----
+# ---- Save the source tables and two figure pairs ----
 
 delivery="$stage/deliverables"
 cp -- "$cis_prefix"_{counts,heatmap_values}.tsv \

@@ -1,23 +1,33 @@
-# Figure 4f | Genomic distribution of age-up H3K4me3 peaks.
+#' @description Plot the genomic distribution of age-up H3K4me3 peaks (Fig. 4f).
 source("code/h3k4me3_peak_context/prepare_peak_data.R")
 suppressPackageStartupMessages(library(ggplot2))
 
-# Inputs and thresholds --------------------------------------------------------
+#### ---- Inputs and thresholds ---- ####
 selection_path <- file.path(peak_metadata, "top100_age_cell_ratio_le3_celltypes.tsv")
 reference_log <- file.path(
   peak_project, "logs", peak_task,
   "run_up_region_circular_top100_age_cell_ratio_le3_pvalue_lt0.01_log2fc_gt1_peak_count_category_sorted.log"
 )
 output <- "results/figures/figure4/fig4f"
+counts_path <- "results/validation/fig4f_peak_counts.tsv"
+sectors_path <- "results/validation/fig4f_sectors.tsv"
 p_cutoff <- 0.01
 fold_change_cutoff <- 1
 sector_gap <- 8
 inner_radius <- 0.8
 
-# Recompute the regional peak counts ------------------------------------------
+#### ---- Recompute the regional peak counts ---- ####
 selection <- fread(selection_path)[order(H3K4me3_depth_rank)]
 palette <- read_last_log_table(reference_log, "LEGEND_ORDER")
-colors <- setNames(palette$color, palette$category)
+reference <- read_last_log_table(reference_log, "COMPLETE_REGIONAL_ORDER_INCLUDING_ZERO")[, .(
+  context = region, celltype = tissue_cellType, category = celltype_category, peak_n, palette_order
+)]
+# Use the source palette order for every sector and for the legend.
+category_palette <- unique(reference[, .(category, palette_order)])[order(palette_order)]
+category_levels <- category_palette$category
+stopifnot(!anyDuplicated(category_levels), !anyDuplicated(category_palette$palette_order),
+          setequal(category_levels, palette$category))
+colors <- setNames(palette$color, palette$category)[category_levels]
 stopifnot(
   nrow(selection) == 90L, all(selection$Young_cell_count <= 3 * selection$Old_cell_count),
   all(selection$Old_cell_count <= 3 * selection$Young_cell_count),
@@ -35,20 +45,23 @@ bars <- merge(
   bars, selection[, .(celltype = tissue_cellType, category = celltype_category, H3K4me3_depth_rank)],
   by = "celltype"
 )
+key_columns <- c("context", "celltype")
+count_columns <- c(key_columns, "category", "peak_n")
+stopifnot(!anyDuplicated(bars, by = key_columns), !anyDuplicated(reference, by = key_columns),
+          identical(bars[, ..count_columns][order(context, celltype)],
+                    reference[, ..count_columns][order(context, celltype)]))
+
 category_means <- bars[, .(mean_peak_n = mean(peak_n)), by = .(context, category)]
-# The reference orders ties by the original palette, before sorting its legend.
-reference <- read_last_log_table(reference_log, "COMPLETE_REGIONAL_ORDER_INCLUDING_ZERO")
-palette_order <- unique(reference[, .(category = celltype_category, palette_order)])
-category_means <- merge(category_means, palette_order, by = "category")
-setorder(category_means, context, -mean_peak_n, palette_order)
-category_means[, category_order := seq_len(.N), by = context]
+category_means <- merge(category_means, category_palette, by = "category")
+category_means[, category_order := match(category, category_levels)]
 bars <- merge(bars, category_means, by = c("context", "category"))
 setorder(bars, context, category_order, -peak_n, H3K4me3_depth_rank)
-stopifnot(identical(bars$celltype, reference$tissue_cellType),
-          identical(bars$context, reference$region),
-          identical(bars$peak_n, reference$peak_n))
+stopifnot(nrow(bars) == nrow(reference),
+          bars[, all(vapply(split(category, context), function(x) {
+            identical(unique(x), category_levels)
+          }, logical(1)))])
 
-# Lay out the three sectors and count-proportional bars -----------------------
+#### ---- Lay out the three sectors and count-proportional bars ---- ####
 sectors <- bars[, .(peak_n = sum(peak_n)), by = context]
 sectors <- sectors[match(genomic_context_levels, context)]
 sectors[, percentage := 100 * peak_n / sum(peak_n)]
@@ -109,7 +122,7 @@ guide_labels <- polar_xy(rep(tail(sectors$end, 1L) + sector_gap / 2, length(guid
                          inner_radius + count_scale * guide_counts)
 guide_labels[, label := format(guide_counts, big.mark = ",", trim = TRUE)]
 
-# Draw and save --------------------------------------------------------------
+#### ---- Draw the genomic context plot ---- ####
 figure <- ggplot() +
   geom_path(data = guides, aes(x, y, group = id), color = "#E6E8EB", linewidth = 0.35) +
   geom_polygon(data = polygons, aes(x, y, group = bar, fill = category),
@@ -117,9 +130,9 @@ figure <- ggplot() +
   geom_path(data = inner, aes(x, y, group = id), color = "#414141", linewidth = 0.55) +
   geom_text(data = outside_labels, aes(x, y, label = context, angle = text_angle), size = 3.5) +
   geom_text(data = inside_labels, aes(x, y, label = sprintf("%.1f%%", percentage), angle = text_angle), size = 3.3) +
-  geom_text(data = guide_labels, aes(x, y, label = label), size = 2.5) +
+  geom_text(data = guide_labels, aes(x, y, label = label), hjust = 0.35, size = 2.5) +
   annotate("text", x = 0, y = 0, label = "Up peaks", size = 3.6) +
-  scale_fill_manual(values = colors) +
+  scale_fill_manual(values = colors, breaks = category_levels) +
   coord_equal(xlim = c(-2.5, 2.5), ylim = c(-2.5, 2.5), expand = FALSE) +
   labs(title = "H3K4me3", fill = NULL) +
   guides(fill = guide_legend(ncol = 3, byrow = FALSE)) +
@@ -127,7 +140,8 @@ figure <- ggplot() +
   theme(legend.position = "bottom", plot.title = element_text(hjust = 0.5),
         legend.key.size = grid::unit(2.6, "mm"), legend.text = element_text(size = 8))
 
-fwrite(bars, "results/validation/fig4f_peak_counts.tsv", sep = "\t")
-fwrite(sectors, "results/validation/fig4f_sectors.tsv", sep = "\t")
+#### ---- Save the regional counts and figure ---- ####
+fwrite(bars, counts_path, sep = "\t")
+fwrite(sectors, sectors_path, sep = "\t")
 ggsave(paste0(output, ".pdf"), figure, width = 5.2, height = 5.2, device = cairo_pdf, bg = "white")
 ggsave(paste0(output, ".png"), figure, width = 5.2, height = 5.2, dpi = 300, bg = "white")

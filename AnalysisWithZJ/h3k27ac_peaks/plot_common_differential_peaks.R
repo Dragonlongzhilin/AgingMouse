@@ -1,10 +1,10 @@
 #!/usr/local/bin/Rscript
-# Figure 4a. Summarize the recurrence of age-associated H3K27ac peaks.
+#' @description Summarize the recurrence of age-associated H3K27ac peaks (Fig. 4a).
 
 library(data.table)
 library(ggplot2)
 
-# ---- Inputs and display settings ----
+#### ---- Inputs and display settings ---- ####
 
 table_dir <- "results/tables/h3k27ac_peaks"
 output_stem <- "results/figures/figure4/fig4a"
@@ -15,7 +15,7 @@ label_positions <- data.table(
 )
 colors <- c("#3B6FB6", "#F4F1EB", "#D84A45")
 
-# ---- Read and prepare plotting data ----
+#### ---- Read and prepare plotting data ---- ####
 
 counts <- fread(file.path(table_dir, "differential_peak_grid.tsv"))
 label_table <- fread(file.path(table_dir, "peak_labels.tsv"))
@@ -28,7 +28,7 @@ stopifnot(nrow(counts) == 296L, sum(counts$n) == 379549L, nrow(labels) == 7L,
 labels[, label := paste(paste(gene, "TSS"), actual_region, sep = "\n")]
 axis_max <- ceiling(max(counts$decreased_num, counts$increased_num) / 5) * 5
 
-# ---- Plot and save ----
+#### ---- Plot the peak recurrence ---- ####
 
 peak_plot <- ggplot(counts, aes(decreased_num, increased_num)) +
   geom_point(aes(color = log10_n, size = log10_n)) +
@@ -50,6 +50,7 @@ peak_plot <- ggplot(counts, aes(decreased_num, increased_num)) +
   theme(plot.title = element_text(hjust = 0.5), legend.position = "right",
         plot.margin = margin(8, 12, 8, 8))
 
+#### ---- Save the figure ---- ####
 ggsave(paste0(output_stem, ".pdf"), peak_plot, width = 5.35, height = 4.55,
        device = cairo_pdf, bg = "white")
 ggsave(paste0(output_stem, ".png"), peak_plot, width = 5.35, height = 4.55,

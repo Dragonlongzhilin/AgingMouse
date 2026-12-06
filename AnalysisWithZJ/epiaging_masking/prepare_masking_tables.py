@@ -1,4 +1,9 @@
-"""Rebuild the manuscript masking inputs from frozen Top30 test predictions."""
+"""Rebuild the manuscript masking inputs from frozen Top30 test predictions.
+
+Use NumPy and pandas with the Full and masked prediction records. The plotting
+tables hold class F1 differences and selected gene probabilities, and the
+validation outputs record source hashes and comparisons with the prior plots.
+"""
 
 import hashlib
 import json
@@ -10,10 +15,16 @@ import pandas as pd
 
 # ---- Project paths and analysis parameters ----
 ORGANIZATION = Path(__file__).resolve().parents[2]
-MODEL_PROJECT = ORGANIZATION.parent / "pairtag_model"
+# Keep the source path used in the prediction receipts when staged separately.
+MODEL_PROJECT = Path("/storage/zhangyanxiaoLab/suzhuojie/projects/pairtag_model")
 TOP30 = MODEL_PROJECT / "output/EpiAging_AT_v5/Top30_results"
 TABLES = ORGANIZATION / "results/tables/epiaging_masking"
 VALIDATION = ORGANIZATION / "results/validation"
+CELLTYPE_INDEX = TOP30 / "celltype_index.tsv"
+CLASS_F1_TABLE = TABLES / "class_f1_decrease.tsv"
+SELECTED_GENE_TABLE = TABLES / "selected_gene_probability_delta.tsv"
+INPUT_HASHES = VALIDATION / "epiaging_masking_input_hashes.tsv"
+VALIDATION_REPORT = VALIDATION / "epiaging_masking.json"
 HISTORICAL_LOG = MODEL_PROJECT / "logs/v5_correct_test_genes_histone_contributions/masking_plotting.log"
 HISTORICAL_BAT = (
     TOP30 / "summary/gene_contributions/masking/probability_delta/correct_test_genes/tables/per_gene"
@@ -209,9 +220,10 @@ def check_selected_genes(frames, records):
     return selected
 
 
-# ---- Export the new plotting tables and validation records ----
+# ---- Calculate, validate, and export the Top30 results ----
 def main():
-    celltypes = pd.read_csv(TOP30 / "celltype_index.tsv", sep="\t").sort_values("rank")
+    # Read the index and calculate the Full-versus-masked differences.
+    celltypes = pd.read_csv(CELLTYPE_INDEX, sep="\t").sort_values("rank")
     assert celltypes["rank"].tolist() == list(range(1, 31)) and celltypes.celltype.is_unique
     rows, frames, ledger = [], {}, []
     for row in celltypes.itertuples(index=False):
@@ -222,15 +234,19 @@ def main():
     f1 = pd.DataFrame(rows)
     assert len(f1) == 360 and not f1.duplicated(["celltype", "mark", "label"]).any()
     assert f1.groupby(["mark", "label"]).size().eq(30).all()
+
+    # Verify the heatmap order and selected-gene values.
     records = [json.loads(line) for line in HISTORICAL_LOG.read_text().splitlines() if line.startswith("{")]
     bat_error, liver_error = check_heatmaps(frames, records)
     selected = check_selected_genes(frames, records)
-    f1.to_csv(TABLES / "class_f1_decrease.tsv", sep="\t", index=False)
+
+    # Save the plotting tables and their input checks.
+    f1.to_csv(CLASS_F1_TABLE, sep="\t", index=False)
     for celltype, data in frames.items():
         data.to_csv(TABLES / f"{celltype}_probability_delta.tsv", sep="\t", index=False)
-    pd.DataFrame(selected).to_csv(TABLES / "selected_gene_probability_delta.tsv", sep="\t", index=False)
+    pd.DataFrame(selected).to_csv(SELECTED_GENE_TABLE, sep="\t", index=False)
     pd.DataFrame(ledger, columns=["role", "path", "sha256"]).to_csv(
-        VALIDATION / "epiaging_masking_input_hashes.tsv", sep="\t", index=False
+        INPUT_HASHES, sep="\t", index=False
     )
     audit = {
         "status": "passed", "cells": len(celltypes), "f1_rows": len(f1),
@@ -241,7 +257,7 @@ def main():
         "liver_historical_mean_max_absolute_error": liver_error,
         "historical_heatmap_row_orders_match": True, "selected_gene_delta_values_checked": len(selected),
     }
-    (VALIDATION / "epiaging_masking.json").write_text(json.dumps(audit, indent=2) + "\n")
+    VALIDATION_REPORT.write_text(json.dumps(audit, indent=2) + "\n")
     print("Verified 360 F1 differences, 150 Full and 900 masked test folds, both heatmap row orders, and all selected gene values.")
 
 

@@ -3,8 +3,8 @@ library(ggplot2)
 library(grid)
 
 #### ---- Project paths and display settings ---- ####
-project <- "/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_code_organization"
-results <- file.path(project, "results")
+table_dir <- "results/tables/epiaging_masking"
+figure_dir <- "results/figures/figure5"
 marks <- c("H3K36me3", "H3K27ac", "H3K4me1", "H3K4me3", "H3K27me3", "H3K9me3")
 classes <- c("Stable", "Up", "Down")
 class_colors <- c("#9AA0A6", "#C03A4A", "#3B6FB6")
@@ -16,7 +16,7 @@ targets <- list(
 
 #### ---- Read the verified matrix and preserve its row order ---- ####
 read_matrix <- function(target) {
-  path <- file.path(results, "tables/epiaging_masking", paste0(target$cell, "_probability_delta.tsv"))
+  path <- file.path(table_dir, paste0(target$cell, "_probability_delta.tsv"))
   data <- read.delim(path, check.names = FALSE, colClasses = c(gene_id = "character"))
   stopifnot(
     nrow(data) == sum(target$counts), !anyDuplicated(data$gene_id),
@@ -66,7 +66,7 @@ draw_heatmap <- function(target, blocks) {
 for (panel in names(targets)) {
   target <- targets[[panel]]
   blocks <- read_matrix(target)
-  stem <- file.path(results, "figures/figure5", panel)
+  stem <- file.path(figure_dir, panel)
   cairo_pdf(paste0(stem, ".pdf"), width = 2.5, height = 3.65)
   draw_heatmap(target, blocks)
   dev.off()

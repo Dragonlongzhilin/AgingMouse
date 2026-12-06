@@ -1,14 +1,17 @@
 #!/usr/local/bin/Rscript
-# Figures 4b and S8a. Use the tested peak for statistics and the recorded
-# manuscript coordinate for each title.
+#' @description Plot tested peaks with their recorded manuscript coordinates (Fig. 4b, S8a).
 
 library(data.table)
 library(ggplot2)
 library(cowplot)
 
-# ---- Inputs and display settings ----
+#### ---- Inputs and display settings ---- ####
 
 table_dir <- "results/tables/h3k27ac_peaks"
+main_stem <- "results/figures/figure4/fig4b"
+supplement_stem <- "results/figures/figureS8/figs8a"
+main_width <- 7.6
+supplement_width <- 16.3
 main_genes <- c("Skap2", "Sema6d")
 supplementary_genes <- c("Pisd-ps3", "H2-K1", "Nr3c2", "Cenpk", "Sox4")
 tissue_labels <- c(
@@ -28,7 +31,7 @@ pvalue_breaks <- list(
   "H2-K1" = 1:3, Nr3c2 = 1:5, Cenpk = 1:3, Sox4 = c(0.5, 1, 1.5, 2, 2.5)
 )
 
-# ---- Read and prepare plotting data ----
+#### ---- Read and prepare plotting data ---- ####
 
 statistics <- fread(file.path(table_dir, "tss_peak_statistics.tsv"))
 panels <- fread(file.path(table_dir, "tss_peak_panels.tsv"))
@@ -60,7 +63,7 @@ plot_peak <- function(gene_name, x_label) {
                        expand = expansion(add = 0.15)) +
     guides(size = guide_legend(override.aes = list(shape = 21, fill = NA, color = "black"),
                                 title.position = "top")) +
-    labs(title = bquote(italic(.(gene_name)) ~ "TSS"), subtitle = panel$requested_region,
+    labs(title = bquote(italic(.(gene_name)) ~ "TSS"), subtitle = panel$actual_region,
          x = x_label, y = NULL) +
     theme_bw(base_size = 10) +
     theme(panel.grid = element_blank(), axis.ticks.y = element_blank(),
@@ -75,7 +78,7 @@ plot_peak <- function(gene_name, x_label) {
           legend.text = element_text(size = 7))
 }
 
-# ---- Draw a common legend and combine the panels ----
+#### ---- Draw a common legend and combine the panels ---- ####
 
 legend_data <- data.frame(
   category = factor(names(category_colors), levels = names(category_colors)), x = 0, y = 0
@@ -103,6 +106,7 @@ significance_legend <- get_legend(
 common_legend <- plot_grid(category_legend, significance_legend, align = "v", ncol = 1,
                            rel_heights = c(6, 1))
 
+#### ---- Combine and save the figures ---- ####
 save_panels <- function(genes, x_label, output_stem, width) {
   plots <- lapply(genes, plot_peak, x_label = x_label)
   figure <- plot_grid(plotlist = c(plots, list(common_legend)), nrow = 1L,
@@ -112,5 +116,5 @@ save_panels <- function(genes, x_label, output_stem, width) {
   ggsave(paste0(output_stem, ".png"), figure, width = width, height = 4.35,
          dpi = 300, bg = "white")
 }
-save_panels(main_genes, "Log2(Old/Young)", "results/figures/figure4/fig4b", 7.6)
-save_panels(supplementary_genes, "log2(27m/3m)", "results/figures/figureS8/figs8a", 16.3)
+save_panels(main_genes, "Log2(Old/Young)", main_stem, main_width)
+save_panels(supplementary_genes, "log2(27m/3m)", supplement_stem, supplement_width)

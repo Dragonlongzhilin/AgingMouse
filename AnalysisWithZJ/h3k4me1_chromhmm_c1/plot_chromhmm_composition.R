@@ -1,15 +1,22 @@
-# Figures 4h and S8f | ChromHMM states and C1 overlap in H3K4me1 peaks.
+#' @description Plot ChromHMM states and C1 overlap in H3K4me1 peaks (Fig. 4h, S8f).
 suppressPackageStartupMessages({
   library(data.table)
   library(grid)
   library(jsonlite)
 })
 
-# Frozen 10 kb PePr analysis and manuscript ordering ------------------------
+#### ---- Inputs and outputs for the 10 kb PePr analysis ---- ####
 project <- "/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_27ac_4me1"
 branch <- "H3K4me1/PePr_chromhmm/mapq0/scale/window10000/qvalue0.05/peak_overlap_weighted"
 source_dir <- file.path(project, "logs", branch, "up_down_composition")
 layout_dir <- file.path(source_dir, "figure4/hc_h_focus_balanced")
+coverage_path <- "results/validation/chromhmm_state_coverage.tsv"
+overlap_path <- "results/validation/figs8f_c1_overlap.tsv"
+order_path <- "results/validation/fig4h_celltype_order.tsv"
+compact_stem <- "results/figures/figure4/fig4h"
+full_stem <- "results/figures/figureS8/figs8f"
+
+#### ---- Read and validate frozen coverage and ordering ---- ####
 compact <- fromJSON(file.path(layout_dir, "hc_h_order/validation.json"))
 full <- fromJSON(file.path(layout_dir, "clean_labels/no_state_borders/validation.json"))
 source <- fromJSON(file.path(source_dir, "validation.json"))
@@ -19,7 +26,7 @@ stopifnot(source$status == "COMPLETE", source$parameters$window == 10000,
           source$parameters$threshold == 0.05, source$parameters$fc == 1.2,
           source$parameters$mapq == 0, source$parameters$normalization == "scale")
 
-# Rebuild both matrices from the measured bp totals -------------------------
+#### ---- Rebuild both matrices from the measured bp totals ---- ####
 states <- as.data.table(source$states)
 states[, coverage := 100 * region_bp / sum(region_bp), by = .(celltype, direction)]
 stopifnot(isTRUE(all.equal(states$coverage, states$region_percent, tolerance = 1e-12)),
@@ -53,7 +60,7 @@ coverage_matrix <- function(direction_label, celltype_order) {
   matrix
 }
 
-# Shared grid primitives and panel drawing -----------------------------------
+#### ---- Shared grid primitives and panel drawing ---- ####
 rectangle <- function(x, y, width, height, fill, border = NA) {
   grid.rect(x = x, y = y, width = width, height = height, just = c("left", "bottom"),
             gp = gpar(fill = fill, col = border, lwd = 0.5))
@@ -163,10 +170,10 @@ save_grid <- function(draw, output, width, height) {
   invisible(dev.off())
 }
 
-# Export plot tables and figures --------------------------------------------
-fwrite(states, "results/validation/chromhmm_state_coverage.tsv", sep = "\t")
-fwrite(overlap, "results/validation/figs8f_c1_overlap.tsv", sep = "\t")
+#### ---- Export plot tables and figures ---- ####
+fwrite(states, coverage_path, sep = "\t")
+fwrite(overlap, overlap_path, sep = "\t")
 fwrite(data.table(rank = seq_along(compact$chromhmm_order), celltype = compact$chromhmm_order),
-       "results/validation/fig4h_celltype_order.tsv", sep = "\t")
-save_grid(draw_compact, "results/figures/figure4/fig4h", 4.6, 3.3)
-save_grid(draw_full, "results/figures/figureS8/figs8f", 12.3, 13.0)
+       order_path, sep = "\t")
+save_grid(draw_compact, compact_stem, 4.6, 3.3)
+save_grid(draw_full, full_stem, 12.3, 13.0)

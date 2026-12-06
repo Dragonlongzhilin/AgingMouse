@@ -1,11 +1,16 @@
 #!/usr/local/bin/Rscript
 
 # Plot cis and trans contact effects side by side for the same 23 cell types.
-# Use cis-window-c1-c1 to order the 10–40 Mb pooled-count analysis.
+# Use data.table, ComplexHeatmap, circlize, grid and Cairo graphics.
+# Read the cis and trans effect TSVs. The optional mode sets their shared column order.
+# The default clusters using cis effects. Use cis-c1-c1 to sort by the median cis effect
+# or cis-window-c1-c1 to sort by the pooled 10–40 Mb cis effect for C1-C1.
+# Write the order table to tables/ and the PDF/PNG pair to summary/ in STAGING_OUTPUT_ROOT.
 
 suppressPackageStartupMessages(library(data.table))
 
-# Resolve the input tables and ordering mode.
+# ---- Inputs and ordering settings ----
+
 args <- commandArgs(trailingOnly = TRUE)
 ordering_mode <- if (length(args) == 4L) args[4L] else "cis-clustered"
 window_cis <- identical(ordering_mode, "cis-window-c1-c1")
@@ -20,7 +25,8 @@ pair_names <- c("C1-C1", "C2-C2", "Other-Other", "C1-C2", "C1-Other", "C2-Other"
 expected_types <- 23L
 width_bp <- 10000L
 
-# Read one complete cell-type by contact-pair table.
+# ---- Read and validate the effect matrices ----
+
 read_effect_matrix <- function(path, value_column, width_column, allow_nonfinite = FALSE) {
   key_columns <- c("cell_type", "pair", width_column)
   required <- c(key_columns, value_column)
@@ -50,13 +56,14 @@ read_effect_matrix <- function(path, value_column, width_column, allow_nonfinite
   values
 }
 
-# Apply the shared cell-type order to both matrices.
 cis_effect_column <- if (window_cis) "log2_old_young" else "median_log2_old_young"
 cis <- read_effect_matrix(args[1L], cis_effect_column, "distance_width_bp", allow_nonfinite = window_cis)
 trans <- read_effect_matrix(args[2L], "log2_old_young", "bin_size_bp", allow_nonfinite = window_cis)
 if (!identical(colnames(cis), colnames(trans))) {
   stop("Cis and trans must have identical cell-type labels", call. = FALSE)
 }
+
+# ---- Apply a shared cell-type order ----
 
 # The matrices start in lexical order, which also breaks ties in the stable ascending sort.
 if (sort_by_c1_c1) {
@@ -80,7 +87,8 @@ cell_order <- colnames(cis)[ordered_columns]
 cis <- cis[, cell_order, drop = FALSE]
 trans <- trans[, cell_order, drop = FALSE]
 
-# Draw both panels using the same limits and color scale.
+# ---- Prepare both heatmaps with one color scale ----
+
 color_breaks <- c(-0.75, -0.20, 0, 0.20, 0.75)
 colors <- circlize::colorRamp2(
   color_breaks, c("#0000FF", "#9999FF", "#FFFFFF", "#FF9999", "#FF0000")
@@ -138,7 +146,8 @@ draw_heatmap <- function(path, format) {
   invisible(NULL)
 }
 
-# Export the shared cell order and the PNG/PDF pair.
+# ---- Save the shared order and both figure formats ----
+
 table_dir <- file.path(args[3L], "tables")
 figure_dir <- file.path(args[3L], "summary")
 dir.create(table_dir, showWarnings = FALSE)

@@ -1,11 +1,10 @@
 #!/usr/local/bin/Rscript
-# Rebuild the differential H3K27ac summaries and the TSS point tables from
-# the original edgeR results. Compare them with the frozen publication tables.
+#' @description Rebuild and verify the differential H3K27ac summaries and TSS point tables.
 
 library(data.table)
 setDTthreads(4L)
 
-# ---- Inputs and settings ----
+#### ---- Inputs and settings ---- ####
 
 source_project <- "/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_27ac_4me1"
 edgeR_dir <- paste0("/storage/zhangyanxiaoLab/longzhilin/Projects/AgingMouse/PairedTag/",
@@ -19,7 +18,7 @@ p_cutoff <- 0.05
 log_fc_cutoff <- log2(1.2)
 stat_columns <- c("logFC", "logCPM", "LR", "PValue", "fdr", "Region", "bcv")
 
-# ---- Read the inputs ----
+#### ---- Read the inputs ---- ####
 
 condition <- readRDS(file.path(edgeR_dir, "condition.rds"))
 peaks <- readRDS(file.path(edgeR_dir, "diffPeak.list.rds"))
@@ -37,7 +36,7 @@ frozen_labels <- frozen_labels[match(genes, gene)]
 stopifnot(identical(panels$gene, genes), identical(frozen_labels$gene, genes))
 target_regions <- frozen_labels$actual_region
 
-# ---- Verify old-minus-young direction and classify peaks ----
+#### ---- Verify old-minus-young direction and classify peaks ---- ####
 
 classify_peak <- function(p_value, log_fc) {
   fcase(
@@ -107,7 +106,7 @@ rm(celltype_results)
 direction_agreement <- celltype_qc[, sum(sign_agreement) / sum(informative)]
 stopifnot(direction_agreement > 0.5, median(celltype_qc$spearman, na.rm = TRUE) > 0)
 
-# ---- Rebuild the Figure 4a count grid ----
+#### ---- Rebuild the Figure 4a count grid ---- ####
 
 region_counts <- calls[, .(
   increased_num = sum(direction == "Up"),
@@ -133,7 +132,7 @@ stopifnot(identical(label_check$Region, target_regions),
           identical(label_check$decreased_num, frozen_labels$decreased_num),
           identical(label_check$increased_num, frozen_labels$increased_num))
 
-# ---- Rebuild the seven tested-peak tables ----
+#### ---- Rebuild the seven tested-peak tables ---- ####
 
 read_tss_panel <- function(gene_name, tested_region, frozen_path) {
   frozen <- fread(frozen_path)
@@ -176,7 +175,7 @@ panel_index <- merge(
 )
 panel_index <- panel_index[match(genes, gene)]
 
-# ---- Save tables and checks ----
+#### ---- Save tables and checks ---- ####
 
 dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
 fwrite(plot_grid, file.path(output_dir, "differential_peak_grid.tsv"), sep = "\t")

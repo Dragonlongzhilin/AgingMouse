@@ -1,4 +1,11 @@
-"""Pack and verify one cell type from the frozen RNA and histone exports."""
+"""Pack and verify one cell type from the frozen RNA and histone exports.
+
+Dependencies: NumPy, pandas, and PyTorch.
+Input argument: CELLTYPE from the frozen V3 registry.
+Inputs: V3 RNA labels, histone signal, genomic geometry, and reference dataset.
+Output: results/validation/model_inputs/CELLTYPE/gene_dataset_comparison.tsv.
+Pass --save-dataset to write the verified dataset.pt to the same directory.
+"""
 
 import argparse
 import hashlib
@@ -9,8 +16,13 @@ import numpy as np
 import pandas as pd
 import torch
 
+# ---- Inputs, settings, and outputs ----
+
 PROJECT = Path(__file__).resolve().parents[3]
-V3_OUTPUT = PROJECT.parent / "pairtag_model/output/EpiAging_AT_v3_dual5fold"
+V3_OUTPUT = Path(
+    "/storage/zhangyanxiaoLab/suzhuojie/projects/pairtag_model"
+    "/output/EpiAging_AT_v3_dual5fold"
+)
 COMMON = V3_OUTPUT / "00_common"
 OUTPUT = PROJECT / "results/validation/model_inputs"
 MARK_RESOLUTION = {
@@ -25,6 +37,8 @@ FEATURES = ["m3", "m27", "dist_to_tss_kb", "rel_gene_start", "overlap_gene"]
 ANNOTATION_COLUMNS = ["gtf_gene_id", "chrom", "start", "end", "strand", "tss"]
 MAX_TOKENS = 256
 
+
+# ---- Read and validate frozen labels and histone signal ----
 
 def sha256(path):
     with path.open("rb") as stream:
@@ -57,6 +71,8 @@ def load_histone_signal(celltype, mark, coordinates):
         raise ValueError(f"Invalid signal values for {celltype} and {mark}")
     return signal, dict(role=mark, path=str(path), sha256=sha256(path))
 
+
+# ---- Pack gene tokens and assemble the dataset ----
 
 def pack_mark(gene_ids, geometry, signal, resolution):
     chunks = []
@@ -143,6 +159,8 @@ def make_dataset(celltype):
     return dataset, metadata
 
 
+# ---- Compare metadata and tensor values with the frozen dataset ----
+
 def compare_frozen(dataset, metadata, celltype):
     source = V3_OUTPUT / "01_processed" / celltype
     reference = torch.load(source / "dataset.pt", map_location="cpu", weights_only=True)
@@ -164,6 +182,8 @@ def compare_frozen(dataset, metadata, celltype):
     pd.testing.assert_frame_equal(restored, expected, check_exact=True)
 
 
+# ---- Run the input check and save the comparison ----
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("celltype", help="Cell type ID from the frozen V3 registry")
@@ -171,9 +191,11 @@ def main():
     args = parser.parse_args()
     torch.set_num_threads(1)
 
+    # Rebuild from frozen inputs and verify against the original dataset.
     dataset, metadata = make_dataset(args.celltype)
     compare_frozen(dataset, metadata, args.celltype)
 
+    # Write the comparison and optionally the checked tensor file.
     output = OUTPUT / args.celltype
     output.mkdir(parents=True, exist_ok=True)
     summary = pd.DataFrame([

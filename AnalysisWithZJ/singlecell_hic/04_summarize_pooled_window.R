@@ -1,9 +1,14 @@
 #!/usr/local/bin/Rscript
-# Aggregate eligible cis distance layers, then reproduce the pooled age effects.
+# Aggregate eligible cis distance layers and calculate pooled age effects.
+# Use data.table and read DISTANCE_COUNTS_TSV from the frozen cis analysis.
+# Retain 10 kb layers from 10 to 40 Mb with at least 100 contacts per age.
+# An age effect needs both shared coverage and defined contacts over at least 80% of the layers.
+# Write pooled cis counts and age effects to the tables/ subdirectory of STAGING_OUTPUT_ROOT.
 
 suppressPackageStartupMessages(library(data.table))
 
 # ---- Inputs and frozen analysis settings ----
+
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L || !file.exists(args[1L]) || !dir.exists(args[2L])) {
   stop("Usage: 04_summarize_pooled_window.R DISTANCE_COUNTS_TSV STAGING_OUTPUT_ROOT",
@@ -27,7 +32,9 @@ count_keys <- c(age_keys, "pair")
 effect_keys <- c("cell_type", "pair")
 required <- c(age_layer_keys, "n_cells", "distance_end_bp", "distance_width_bp",
               "pair", "count", "total_contacts", "passes_age_coverage")
+
 # ---- Read and validate the distance-layer grid ----
+
 counts <- fread(
   args[1L], sep = "\t", na.strings = "NA", select = required,
   colClasses = list(
@@ -68,6 +75,8 @@ if (any(!layer_totals$matching_totals | !layer_totals$matching_coverage |
         layer_totals$layer_total != layer_totals$declared_total)) {
   stop("Input totals or age coverage flags disagree with six-pair sums", call. = FALSE)
 }
+# ---- Pool shared covered layers and calculate age effects ----
+
 common <- layer_totals[, .(covered = all(layer_total >= min_age_contacts)), by = layer_keys]
 coverage <- common[, .(common_covered_layers = sum(covered)), by = cell_type]
 covered_layers <- common[covered == TRUE, ..layer_keys]
@@ -159,6 +168,7 @@ setcolorder(effects, c(
 ))
 
 # ---- Save the pooled counts and age effects ----
+
 table_dir <- file.path(args[2L], "tables")
 dir.create(table_dir, showWarnings = FALSE)
 paths <- file.path(table_dir, c("cell_type_pooled_combined_window_counts.tsv",

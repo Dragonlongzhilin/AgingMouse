@@ -1,4 +1,4 @@
-# Figures 4i and 4j | C1 enrichment and direction composition in H3K4me1 peaks.
+#' @description Plot C1 enrichment and direction composition in H3K4me1 peaks (Fig. 4i, 4j).
 suppressPackageStartupMessages({
   library(data.table)
   library(ggplot2)
@@ -6,15 +6,22 @@ suppressPackageStartupMessages({
   library(jsonlite)
 })
 
-# Inputs ---------------------------------------------------------------------
+#### ---- Inputs, outputs, and analysis settings ---- ####
 project <- "/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_27ac_4me1"
 branch <- "H3K4me1/PePr_chromhmm/mapq0/scale/window10000/qvalue0.05/peak_overlap_weighted"
 logs <- file.path(project, "logs", branch)
-reference_fisher <- fromJSON(file.path(logs, "genome_background/pseudocount1/validation.json"))
-reference_heatmaps <- fromJSON(file.path(logs, "up_down_composition/AB_extremes5_heatmap_validation.json"),
-                               simplifyVector = FALSE)
+fisher_path <- "results/validation/fig4i_fisher_statistics.tsv"
+heatmap_path <- "results/validation/fig4j_c1_heatmaps.tsv"
+ranked_stem <- "results/figures/figure4/fig4i"
+heatmap_stem <- "results/figures/figure4/fig4j"
+fisher_reference_path <- file.path(logs, "genome_background/pseudocount1/validation.json")
+heatmap_reference_path <- file.path(logs, "up_down_composition/AB_extremes5_heatmap_validation.json")
 
-# Recompute Fisher tests with the original +1 correction ----------------------
+#### ---- Read the frozen analysis tables ---- ####
+reference_fisher <- fromJSON(fisher_reference_path)
+reference_heatmaps <- fromJSON(heatmap_reference_path, simplifyVector = FALSE)
+
+#### ---- Recompute Fisher tests with the original +1 correction ---- ####
 fisher <- as.data.table(reference_fisher$fisher)
 stopifnot(nrow(fisher) == 99L, reference_fisher$pseudocount == 1L,
           all(fisher$raw_n_up > 0))
@@ -39,7 +46,7 @@ fisher[, rank := seq_len(.N)]
 fisher[, significance := fifelse(p_value >= 0.05, "Not significant",
                                  fifelse(log2_odds_ratio > 0, "Positive", "Negative"))]
 
-# Label positions are defined once in descending plot order -------------------
+#### ---- Label positions are defined once in descending plot order ---- ####
 upper <- c(
   "brainFC:L5_NP_Glut" = "Frontal cortex:L5_NP_Glut",
   "brainHip:Vip_Gaba" = "Hippocampus:Vip_Gaba",
@@ -70,7 +77,7 @@ signal_colors <- c(Positive = "#CC4026", Negative = "#2F70B7", "Not significant"
 accent <- c(names(extra), "brainFC:Pvalb_Gaba")
 annotation[, ink := fifelse(celltype %chin% accent, signal_colors[significance], "#1C1C1C")]
 
-# Figure 4i: ranked effects and neuronal class strip ---------------------------
+#### ---- Figure 4i: ranked effects and neuronal class strip ---- ####
 category_colors <- c(Glutamatergic = "#D46026", GABAergic = "#C684B8")
 fisher[, strip := fifelse(category %chin% names(category_colors), category_colors[category], "#FFFFFF")]
 ranked_plot <- ggplot(fisher, aes(rank, log2_odds_ratio)) +
@@ -108,7 +115,7 @@ draw_ranked <- function() {
             just = "left", gp = gpar(fontsize = 8.4))
 }
 
-# Figure 4j: two column-normalized direction tables ---------------------------
+#### ---- Figure 4j: two column-normalized direction tables ---- ####
 selected_celltypes <- c("brainFC:Pvalb_Gaba", "kidney:Myeloid_cells")
 selected_names <- c("Frontal cortex:Pvalb Gaba", "Kidney:Myeloid cells")
 records <- setNames(reference_heatmaps$heatmap_records,
@@ -168,8 +175,8 @@ save_grid <- function(draw, stem, width, height) {
   invisible(dev.off())
 }
 
-# Save tables and vector/raster figures --------------------------------------
-fwrite(fisher, "results/validation/fig4i_fisher_statistics.tsv", sep = "\t")
-fwrite(heatmaps, "results/validation/fig4j_c1_heatmaps.tsv", sep = "\t")
-save_grid(draw_ranked, "results/figures/figure4/fig4i", 6.0, 4.85)
-save_grid(draw_heatmaps, "results/figures/figure4/fig4j", 2.5, 4.35)
+#### ---- Save tables and vector/raster figures ---- ####
+fwrite(fisher, fisher_path, sep = "\t")
+fwrite(heatmaps, heatmap_path, sep = "\t")
+save_grid(draw_ranked, ranked_stem, 6.0, 4.85)
+save_grid(draw_heatmaps, heatmap_stem, 2.5, 4.35)

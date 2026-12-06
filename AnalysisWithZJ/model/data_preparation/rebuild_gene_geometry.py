@@ -1,4 +1,9 @@
-"""Rebuild the V3 gene and bin geometry from mm10 GTF and frozen bin coordinates."""
+"""Rebuild the V3 gene and bin geometry from mm10 GTF and frozen bin coordinates.
+
+Dependencies: NumPy and pandas.
+Inputs: the frozen V3 Top50 labels, mm10 GTF, bin coordinates, and geometry pickle.
+Output: results/validation/model_inputs/gene_geometry_comparison.tsv.
+"""
 
 import hashlib
 import pickle
@@ -7,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+# ---- Inputs, settings, and outputs ----
 
 PROJECT = Path(__file__).resolve().parents[3]
 COMMON = PROJECT.parent / "pairtag_model/output/EpiAging_AT_v3_dual5fold/00_common"
@@ -17,6 +24,8 @@ BIN_SETTINGS = {
 }
 MAX_TOKENS = 256
 
+
+# ---- Read the cell-type labels, gene annotation, and genomic bins ----
 
 def wanted_symbols():
     celltypes = pd.read_csv(COMMON / "selected_celltypes_top50.tsv", sep="\t")
@@ -79,6 +88,8 @@ def read_bins(marks, resolution):
     return reference.to_numpy(), by_chromosome, digests
 
 
+# ---- Map candidate bins and calculate their positions ----
+
 def gene_bin_positions(gene, bins, flank):
     if bins is None:
         return np.empty(0, dtype=np.int64), np.empty((0, 3), dtype=np.float32), 0
@@ -100,7 +111,10 @@ def gene_bin_positions(gene, bins, flank):
     return indices[selected], positions, len(candidates)
 
 
+# ---- Compare the rebuilt geometry with the frozen geometry and save ----
+
 def main():
+    # Check the RNA-derived gene selection and annotations.
     with (COMMON / "geometry/geometry.pkl").open("rb") as stream:
         frozen = pickle.load(stream)
     wanted = wanted_symbols()
@@ -108,6 +122,7 @@ def main():
     assert len(wanted) == frozen["wanted_genes"]
     assert list(genes) == list(frozen["genes"]) and genes == frozen["genes"]
 
+    # Compare bin identities, coordinate digests, and every gene-to-bin mapping.
     summaries = []
     for resolution, (marks, flank) in BIN_SETTINGS.items():
         feature_ids, chromosomes, digests = read_bins(marks, resolution)
@@ -125,6 +140,7 @@ def main():
             "n_genes": len(genes), "matches_frozen": True,
         })
 
+    # Save the verified summary for both bin resolutions.
     OUTPUT.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(summaries).to_csv(OUTPUT / "gene_geometry_comparison.tsv", sep="\t", index=False)
     print(f"Geometry matches at both resolutions for all {len(genes):,} gene symbols.")

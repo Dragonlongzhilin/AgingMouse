@@ -2,14 +2,14 @@
 library(ggplot2)
 
 #### ---- Paths and plot parameters ---- ####
-project <- "/storage/zhangyanxiaoLab/suzhuojie/projects/pairedtag_code_organization"
-results <- file.path(project, "results")
+table_path <- "results/tables/epiaging_masking/class_f1_decrease.tsv"
+output_stem <- "results/figures/figure5/fig5e"
 marks <- c("H3K36me3", "H3K27ac", "H3K4me1", "H3K4me3", "H3K27me3", "H3K9me3")
 colors <- c(Up = "#C88F8A", Down = "#8FA7BB")
 limits <- c(-10, 30)
 
 #### ---- Read and validate the plotting data ---- ####
-data <- read.delim(file.path(results, "tables/epiaging_masking/class_f1_decrease.tsv"))
+data <- read.delim(table_path)
 stopifnot(
   nrow(data) == 360L, length(unique(data$celltype)) == 30L,
   !anyDuplicated(data[c("celltype", "mark", "label")]),
@@ -49,6 +49,6 @@ for (i in seq_len(nrow(boxes))) {
 }
 
 #### ---- Save the paper panel ---- ####
-ggsave(file.path(results, "figures/figure5/fig5e.pdf"), plot, width = 3.75, height = 3.15, device = cairo_pdf)
-ggsave(file.path(results, "figures/figure5/fig5e.png"), plot, width = 3.75, height = 3.15, dpi = 300, bg = "white")
+ggsave(paste0(output_stem, ".pdf"), plot, width = 3.75, height = 3.15, device = cairo_pdf)
+ggsave(paste0(output_stem, ".png"), plot, width = 3.75, height = 3.15, dpi = 300, bg = "white")
 cat("Verified the 12 Up/Down quartiles over 30 cell types per group.\n")
