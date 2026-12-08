@@ -660,34 +660,60 @@ genes <- unlist(strsplit(enrichedPathways$DEG.up.H3K27me3.down$geneID[1], "/"))
 plot.data <- DEG.H3K27me3.Frequency[which(DEG.H3K27me3.Frequency$gene %in% genes),]
 pdf("3.histoneLevel/H3K27me3/TSS_5kb/Pathway.meanLogFC.pdf", width = 5, height = 5)
 mean.logFC <- apply(plot.data, 1, function(x){
-  cellTypes <- unlist(strsplit(x[4], ";"))
-  cellTypes <- cellTypes[which(cellTypes != "")]
   # mean RNA-logFC
-  RNA.logFC <- lapply(cellTypes, function(ct){
-    RNA.edgeR.list[[ct]]$logFC[which(RNA.edgeR.list[[ct]]$gene == x[1])]
+  RNA.logFC <- lapply(names(RNA.edgeR.list), function(ct){
+    edgeR.res <- RNA.edgeR.list[[ct]]
+    idx <- which(edgeR.res$gene == x[1])
+    if(length(idx) > 0) {
+      edgeR.res$logFC[idx]
+    }else{
+      0 # NA --- 0
+    }
   }) %>% unlist()
-  RNA.logFC <- data.frame(tissue_cellType = cellTypes, RNA.logFC = RNA.logFC)
-  RNA.logFC <- PT.info.H3K27me3.cellType[,c("tissue_cellType", "category")] %>% left_join(RNA.logFC, by = "tissue_cellType")
-  RNA.logFC$RNA.logFC[is.na(RNA.logFC$RNA.logFC)] <- 0
+  RNA.logFC <- data.frame(tissue_cellType = names(RNA.edgeR.list), RNA.logFC = RNA.logFC)
+  RNA.logFC <- RNA.logFC %>% left_join(PT.info.H3K27me3.cellType[,c("tissue_cellType", "category")], by = "tissue_cellType")
   mean.RNA.logFC <- tapply(RNA.logFC$RNA.logFC, RNA.logFC$category, mean)
 
   # mean H3K27me3-logFC
-  H3K27me3.logFC <- lapply(cellTypes, function(ct){
-    TSS_5kb.edgeR.list[[ct]]$logFC[which(TSS_5kb.edgeR.list[[ct]]$gene == x[1])]
+  H3K27me3.logFC <- lapply(names(TSS_5kb.edgeR.list), function(ct){
+    edgeR.res <- TSS_5kb.edgeR.list[[ct]]
+    idx <- which(edgeR.res$gene == x[1])
+    if(length(idx) > 0) {
+      edgeR.res$logFC[idx]
+    }else{
+      0 # NA --- 0
+    }
   }) %>% unlist()
-  H3K27me3.logFC <- data.frame(tissue_cellType = cellTypes, H3K27me3.logFC = H3K27me3.logFC)
+  H3K27me3.logFC <- data.frame(tissue_cellType = names(TSS_5kb.edgeR.list), H3K27me3.logFC = H3K27me3.logFC)
   H3K27me3.logFC <- PT.info.H3K27me3.cellType[,c("tissue_cellType", "category")] %>% left_join(H3K27me3.logFC, by = "tissue_cellType")
-  H3K27me3.logFC$H3K27me3.logFC[is.na(H3K27me3.logFC$H3K27me3.logFC)] <- 0
   mean.H3K27me3.logFC <- tapply(H3K27me3.logFC$H3K27me3.logFC, H3K27me3.logFC$category, mean)
 
   RNA.H3K27me3.data <- RNA.logFC %>% left_join(H3K27me3.logFC[,c("tissue_cellType", "H3K27me3.logFC")], by = "tissue_cellType")
-  Freq <- table(RNA.H3K27me3.data$category[RNA.H3K27me3.data$RNA.logFC > 0])
+
+  # point size present the number of cell types with increased RNA & decreased H3K27me3
+  sig.cellTypes <- unlist(strsplit(x[4], ";"))
+  sig.category <- PT.info.H3K27me3.cellType$category[PT.info.H3K27me3.cellType$tissue_cellType %in% sig.cellTypes]
+  Freq <- table(sig.category)
   mean.logFC <- data.frame(gene = x[1], Freq = as.numeric(Freq[names(mean.RNA.logFC)]), category = names(mean.RNA.logFC), mean.RNA.logFC = mean.RNA.logFC, mean.H3K27me3.logFC = mean.H3K27me3.logFC[names(mean.RNA.logFC)], row.names = NULL)
+  mean.logFC <- mean.logFC[which(mean.logFC$category != "Others"),] # remove others
   mean.logFC$category <- factor(mean.logFC$category, levels = names(color.category))
-  p <- ggscatter(mean.logFC, y = "mean.RNA.logFC", x = "mean.H3K27me3.logFC", color = "category", palette = color.category, size = "Freq", ylab = "RNA:mean logFC", xlab = "H3K27me3:mean logFC") + ggtitle(x[1]) + scale_size(range = c(1, 6), name = "n.sig") + scale_x_reverse() + theme(plot.title = element_text(hjust = 0.5), legend.position = "right", aspect.ratio = 1)
+  mean.logFC$category <- droplevels(mean.logFC$category)
+
+  freq <- mean.logFC$Freq[is.finite(mean.logFC$Freq)]
+  freq_breaks <- numeric(0)
+  if (length(freq) > 0L) {
+    freq_range <- range(freq)
+    step <- max(1, ceiling(diff(freq_range) / 4))
+    freq_breaks <- seq(from = freq_range[1], to = freq_range[2], by = step)
+  }
+  min_size <- if (0 %in% freq) 0.3 else 1
+  max_size <- if (any(freq > 0)) 6 else min_size
+
+  p <- ggscatter(mean.logFC, y = "mean.RNA.logFC", x = "mean.H3K27me3.logFC", color = "category", palette = color.category, size = "Freq", ylab = "RNA:mean logFC", xlab = "H3K27me3:mean logFC") + ggtitle(x[1]) + scale_size(
+  name = "n.sig",
+  breaks = freq_breaks,
+  range = c(min_size, max_size)) + scale_x_reverse() + theme(plot.title = element_text(hjust = 0.5), legend.position = "right", aspect.ratio = 1)
   print(p)
   return(mean.logFC)
 })
 dev.off()
-mean.logFC <- do.call(rbind, mean.logFC)
-mean.logFC$category <- factor(mean.logFC$category, levels = names(color.category))

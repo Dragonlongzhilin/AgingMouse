@@ -23,12 +23,7 @@ PT.info.H3K9me3.cellType <- PT.info %>% dplyr::select(tissue_cellType, cellType,
 PT.info.H3K27ac.cellType <- PT.info %>% dplyr::select(tissue_cellType, cellType, tissue, tissue_new, tissue_cellType_new, category, H3K27ac.depth, colors) %>% group_by(tissue_cellType) %>% summarise(cellType = unique(cellType), read = sum(H3K27ac.depth, na.rm = T), tissue = unique(tissue), tissue_new = unique(tissue_new), tissue_cellType_new = unique(tissue_cellType_new), category = unique(category), colors = unique(colors), .groups = "drop")
 PT.info.RNA.cellType <- PT.info %>% dplyr::select(tissue_cellType, cellType, tissue, tissue_new, tissue_cellType_new, category, RNA.depth, colors) %>% group_by(tissue_cellType) %>% summarise(cellType = unique(cellType), read = sum(RNA.depth, na.rm = T), tissue = unique(tissue), tissue_new = unique(tissue_new), tissue_cellType_new = unique(tissue_cellType_new), category = unique(category), colors = unique(colors), .groups = "drop")
 
-# calculate the average H3K9me3 signal change in C1 peaks for each tissue_cellType
-cpms.fc <- readRDS("differentialPeakAnalysis/peak_cpms.fc.tissue.rds")
 heatmap.order <- readRDS("heatmap.order.tissue.final.rds")
-rank_cluster <- cpms.fc[which(rownames(cpms.fc) %in% heatmap.order$row_order$peak[which(heatmap.order$row_order$cluster == "C1")]),]
-rank_cluster[is.na(rank_cluster)] <- 0
-rank_order <- colMeans(rank_cluster, na.rm = T)
 
 ## TE information
 mm10_rmsk_TE <- import("~/longzhilin/Softwares/genomes/mouse/mm10/TE/mm10_rmsk_TE.gtf") # TEtranscripts, 1-base, 3725827 regions
@@ -46,14 +41,10 @@ for (class_name in names(mm10_rmsk_TE.class)) {
 H3K9me3_C1_27ac <- readRDS("H3K27ac_TE/H3K9me3.C1_H3K27ac.rds")
 plot.data <- H3K9me3_C1_27ac
 ## keep the cell type in H3K9me3-heatmap
-# plot.data <- subset(plot.data, tissue_cellType %in% names(heatmap.order$column_order))
+plot.data <- subset(plot.data, tissue_cellType %in% names(heatmap.order$column_order))
 plot.data$log2_odds_ratio <- log2(plot.data$fisher_odds_ratio)
 plot.data$category <- factor(plot.data$category, levels = names(color.category))
 plot.data$category_pos <- length(color.category) + 1 - as.integer(plot.data$category)
-# plot.data$point_size <- factor(
-#   ifelse(plot.data$fisher_pvalue < 0.05, "Significant", "Not significant"),
-#   levels = c("Not significant", "Significant")
-# )
 
 # Store point offsets so labels connect to the exact points shown in the plot.
 set.seed(123)
@@ -95,7 +86,7 @@ TE.diff <- readRDS("~/suzhuojie/projects/pairedtag_27ac_4me1/result/H3K27ac/te_l
 TE.diff.up.number <- lapply(TE.diff, function(x) sum(x$fdr < 0.05 & x$logFC > 0))
 TE.diff.up.number <- data.frame(tissue_cellType = names(TE.diff.up.number), upregulated_TE_count = unlist(TE.diff.up.number))
 plot.data <- TE.diff.up.number %>% left_join(PT.info.H3K9me3.cellType, by = "tissue_cellType")
-# plot.data <- subset(plot.data, tissue_cellType %in% names(heatmap.order$column_order)) # keep the cell type in H3K9me3-heatmap
+plot.data <- subset(plot.data, tissue_cellType %in% names(heatmap.order$column_order)) # keep the cell type in H3K9me3-heatmap
 plot.data$category <- factor(plot.data$category, levels = names(color.category))
 plot.data$category_pos <- length(color.category) + 1 - as.integer(plot.data$category)
 
@@ -199,7 +190,6 @@ if (length(missing_cell_type) > 0) {
 }
 
 selected_counts <- te_subfamily_by_celltype_counts[, selected_cell_type, drop = FALSE]
-# selected_counts <- te_subfamily_by_celltype_counts
 selected_groups <- as.character(groups[colnames(selected_counts)])
 
 if (anyNA(selected_groups)) {

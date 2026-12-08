@@ -10,7 +10,7 @@ source("~/Functions/QualityControlMerge.R")
 H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241112-scPT-Natural-Aging-BAT-H3K27ac-H3K27me3", tissueName = "BAT", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
 
 #### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241203-scPT-Natural-Aging-BAT-H3K4me1-H3K4me3", tissueName = "BAT", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
+H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241203-scPT-Natural-Aging-BAT-H3K4me1-H3K4me3", tissueName = "BAT", batch = "20241203", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
 
 #### H3K9me3-H3K36me3
 H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241125-scPT-Natural-Aging-BAT-H3K9me3-H3K36me3", tissueName = "BAT", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
@@ -75,99 +75,6 @@ H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/me
 
 #### Merge all asssay
 MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/spleen", dataName = "PairedTag_data", tissueName = "spleen", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch", rmHistoneSample = c("mouse126", "H3K27me3:mouse143", "H3K27me3:mouse144", "H3K27me3:mouse126", "H3K27me3:mouse127")) # mouse126: Imbalance in cell type ratios (B cell); 20251121-H3K27me3: low read depths
-
-#### ---- liver ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240620-scPT-Natural-Aging-liver-H3K27ac-H3K27me3", tissueName = "liver", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240704-scPT-Natural-Aging-liver-H3K9me3-H3K36me3", tissueName = "liver", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240808-scPT-Natural-Aging-liver-H3K4me1-H3K4me3", tissueName = "liver", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/liver", dataName = "PairedTag_data", tissueName = "liver", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
-
-#### ---- heart ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240930-scPT-Natural-Aging-heart-H3K27ac-H3K27me3", tissueName = "heart", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241012-scPT-Natural-Aging-heart-H3K9me3-H3K36me3", tissueName = "heart", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241013-scPT-Natural-Aging-heart-H3K4me1-H3K4me3", tissueName = "heart", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/heart", dataName = "PairedTag_data", tissueName = "heart", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
-
-#### ---- lung ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240808-scPT-Natural-Aging-lung-H3K27ac-H3K27me3", tissueName = "lung", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240819-scPT-Natural-Aging-lung-H3K9me3-H3K36me3", tissueName = "lung", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240827-scPT-Natural-Aging-lung-H3K4me1-H3K4me3", tissueName = "lung", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/lung", dataName = "PairedTag_data", tissueName = "lung", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
-
-#### ---- brainCB ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241130-scPT-Natural-Aging-brainCB-H3K27ac-H3K27me3", tissueName = "brainCB", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241117-scPT-Natural-Aging-brainCB-H3K9me3-H3K36me3", tissueName = "brainCB", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20250113-scPT-Natural-Aging-brainCB-H3K4me1-H3K4me3", tissueName = "brainCB", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/brainCB", dataName = "PairedTag_data", tissueName = "brainCB", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
-
-#### ---- brainFC ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241207-scPT-Natural-Aging-brainFC-H3K27ac-H3K27me3", tissueName = "brainFC", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20240507-scPT-Natural-Aging-brainFC-H3K9me3-H3K36me3", tissueName = "brainFC", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241215-scPT-Natural-Aging-brainFC-H3K4me1-H3K4me3", tissueName = "brainFC", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/brainFC", dataName = "PairedTag_data", tissueName = "brainFC", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
-
-#### ---- brainHip ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241110-scPT-Natural-Aging-brainHip-H3K27ac-H3K27me3", tissueName = "brainHip", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241027-scPT-Natural-Aging-brainHip-H3K9me3-H3K36me3", tissueName = "brainHip", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20241222-scPT-Natural-Aging-brainHip-H3K4me1-H3K4me3", tissueName = "brainHip", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/brainHip", dataName = "PairedTag_data", tissueName = "brainHip", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
-
-#### ---- testis ---- ####
-#### H3K27ac-H3K27me3
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20250524-scPT-Natural-Aging-testis-H3K27ac-H3K27me3", tissueName = "testis", batch = "20250524", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-H3K27ac_H3K27me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20260207-scPT-Natural-Aging-testis-H3K27ac-H3K27ac", tissueName = "testis", batch = "20260207", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K9me3-H3K36me3
-H3K9me3_H3K36me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20250410-scPT-Natural-Aging-testis-H3K9me3-H3K36me3", tissueName = "testis", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### H3K4me1-H3K4me3
-H3K4me1_H3K4me3 <- QualityControlSingle(rawData.path = "~/paired_seq_tag/data/merge/20250418-scPT-Natural-Aging-testis-H3K4me1-H3K4me3", tissueName = "testis", output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing", doublet.rate = 0.1)
-
-#### Merge all asssay
-MergeAllAssay <- QualityControlMerge(output.path = "~/AgingMouse/PairedTag/1.dataPreprocessing/testis", dataName = "PairedTag_data", tissueName = "testis", merge_dirname = "MergeAllAssay", adjustedVariable = "histone_sample_batch")
 
 #### ---- skin ---- ####
 #### H3K27ac-H3K27me3
