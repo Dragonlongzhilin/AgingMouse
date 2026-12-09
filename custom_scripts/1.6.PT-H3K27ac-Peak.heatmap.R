@@ -325,11 +325,3 @@ render_output <- function(ht, suffix, subtitle) {
   invisible(obj)
 }
 
-# 10. Draw both heatmaps and validate the actual displayed orders
-msg("Rendering log2CPM heatmap")
-hlog <- render_output(make_heatmap(log_mat, "log2(CPM+1)", log_col, list(at = 0:6, labels = c(as.character(0:5),
-  "6+"))), "log2CPM", "Unstandardized log2(CPM + 1) | main enriched only; category shared and local selection disabled")
-# msg("Rendering Z-score heatmap")
-# hz <- render_output(make_heatmap(z_mat, "Peak Z-score", z_col, list(at = c(-2, 0, 2, 4), labels = c("-2 or less",
-#   "0", "2", "4 or more"))), "Zscore", sprintf("Peak Z-score of log2(CPM + 1) across all %d original profiles | same layout as log2CPM",
-#   nrow(m)))
