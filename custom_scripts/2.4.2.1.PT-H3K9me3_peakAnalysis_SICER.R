@@ -478,6 +478,7 @@ RNA.edgeR.logFC[is.na(RNA.edgeR.logFC)] <- 0
 
 edgeRlogFC.cor <- apply(RNA.edgeR.logFC, 2, function(x){
   res.raw <- data.frame(RNA_logFC = x, H3K9me3_log2FC = C1.Mean_log2FC$Mean_log2FC[which(!is.na(idx))])
+  res.raw$H3K9me3_log2FC <- res.raw$H3K9me3_log2FC * (-1) # convert to correlate with -log2FC of H3K9me3-C1
   res <- na.omit(res.raw)
   cat("Matrix size:", nrow(res), "\n")
   if(nrow(res) > nrow(res.raw)/3){
